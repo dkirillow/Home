@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import type { CreateAssetInput, CreateDocumentInput, CreateExpenseInput, CreateTaskInput } from './index.js';
 import * as shared from './index.js';
 import {
   createAssetSchema,
@@ -81,6 +82,16 @@ describe('поля форм', () => {
   ])('отклоняет: %s', (_, patch, message) => {
     const result = createExpenseSchema.safeParse({ ...expense, ...patch });
     expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
+  // Проверка на этапе typecheck: если необязательный ключ станет обязательным
+  // в выведенном типе, этот файл перестанет компилироваться.
+  it('тип: необязательные поля можно не писать при ручной сборке объекта', () => {
+    const expense: CreateExpenseInput = { title: 'Продукты', amount: 1500, category: 'GROCERIES', date: new Date() };
+    const asset: CreateAssetInput = { name: 'Холодильник' };
+    const task: CreateTaskInput = { title: 'Полить цветы' };
+    const document: CreateDocumentInput = { title: 'Чек' };
+    expect([expense, asset, task, document]).toHaveLength(4);
   });
 
   it('необязательные поля можно не присылать', () => {
