@@ -118,22 +118,6 @@ async login(input: LoginInput): Promise<AuthSession> {                          
         role: membership.role,
       })),};}
 
-  
-async getMeByToken(token?: string): Promise<MeDto> {                                     //Получаем профиль по JWT из cookie
-  
-  if (!token) {throw new UnauthorizedException('Необходима авторизация',);}              //Без токена пользователь не авторизован
-
-  let userId: string;
-
-  try { const payload = await this.jwtService.verifyAsync<{sub: string;}>(token);        //Проверяем подпись и срок действия JWT
-
-    if (typeof payload.sub !== 'string') { throw new Error('Invalid token');}            //В поле sub обязательно должен находиться ID
-
-    userId = payload.sub;
-  } catch { throw new UnauthorizedException('Недействительный токен',);}                 //Любая ошибка JWT превращается в HTTP 401
-
-  return this.getMe(userId);                                                             //Получаем пользователя по ID из проверенного JWT
-}
  
   private async createSession(                            //Создаём токен и собираем данные сессии
     userId: string,                                       //ID записывается внутрь JWT

@@ -4,7 +4,7 @@ import {
   Get,        //Обрабатываем GET-запрос
   HttpCode,   //Задаём HTTP-статус вручную
   Post,       //Обрабатываем POST-запрос
-  Req,        //Получаем объект запроса
+  UseGuards, //Подключаем Guard к маршруту
   Res,        //Получаем объект ответа
 } from '@nestjs/common';
 
@@ -21,12 +21,13 @@ import {
 
 import type {
   CookieOptions, //Тип настроек cookie
-  Request,       //Тип HTTP-запроса Express
   Response,      //Тип HTTP-ответа Express
 } from 'express';
 
 import { AuthService } from './auth.service.js'; //Бизнес-логика авторизации
-
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js'; //Получаем пользователя из Guard
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';             //Проверяем JWT
+import type { AuthUser } from '../../common/types/auth-request.js';              //Тип авторизованного пользователя
 
 
 
@@ -93,16 +94,15 @@ export class AuthController {
     );
   }
 
-  //GET /api/auth/me
-  @Get('me')
-  async me(
-    @Req()
-    request: Request,                                                          //Входящий запрос с разобранными cookie
-  ): Promise<MeDto> {
-    const token = request.cookies?.[ AUTH_COOKIE_NAME ] as string | undefined; //Получаем JWT из cookie
-
-    return this.authService.getMeByToken(token);                               //Проверяем JWT и возвращаем профиль
-  }
+ //GET /api/auth/me
+@Get('me')
+@UseGuards(JwtAuthGuard)                  //Сначала проверяем JWT и записываем request.user
+me(
+  @CurrentUser()
+  user: AuthUser,                         //Получаем пользователя из проверенного JWT
+): Promise<MeDto> {
+  return this.authService.getMe(user.id); //Загружаем профиль по проверенному ID
+}
 
   //Устанавливаем JWT в безопасную cookie
   private setAuthCookie(
