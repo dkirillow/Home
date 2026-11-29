@@ -14,8 +14,8 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     HealthModule,
-    AuthModule,         //Подключаем маршруты и сервис Auth
-    HouseholdsModule, //Подключаем защищённые маршруты домов                            
+    AuthModule,
+    HouseholdsModule, //Подключаем защищённые маршруты домов
     ExpensesModule,
   ],
 })
