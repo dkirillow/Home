@@ -102,3 +102,15 @@
 ### Лев: fix `@home/shared` — необязательные поля (ветка `fix/shared-optional-fields`)
 
 `optionalText`, `optionalDateInput`, `optionalPriceInput`, `optionalId`: `.nullish().transform()` → `.nullable().transform().optional()`. Раньше в выведенных типах (`CreateExpenseInput` и др.) необязательные ключи были обязательными (`comment: string | null | undefined`), и при ручной сборке объекта (тесты, MCP, seed) их приходилось писать явно. Поведение валидации не изменилось. Добавлен тест на уровне типов. Проверено: lint, typecheck, shared 45, api unit 3 + e2e 13, `nest build`.
+
+## 29.11 — воскресенье (фора к дню 2)
+
+### Лев: Expenses API, сервис (ветка `feature/expenses-api`, PR завтра)
+
+Готово:
+- `ExpensesModule` + `ExpensesService`: `create`, `findAll` (фильтры `from`/`to`/`category`, новые сверху), `findOne`, `update`, `remove`. Во всех запросах `householdId`; чужая или несуществующая запись → 404.
+- Unit-тесты сервиса (4) на изоляцию домов: `householdId` и автор не подменяются через тело, чужая запись → 404, `update`/`delete` до БД не доходят.
+
+Проверено: lint, typecheck, shared 45, api unit 7. Тесты проверены «от обратного»: при перестановке полей в `create` и при удалении без проверки дома они падают.
+
+Дальше (пн 30.11): `ExpensesController` с guards Даниила (уже в `dev`), `getMonthRange` + `GET …/expenses/summary`, PR в `dev`. Доска GitHub Projects и issues дня 2 — утром.
