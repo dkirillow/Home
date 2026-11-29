@@ -99,3 +99,6 @@
 - без авторизации маршрут возвращает 401;
 - для чужого дома маршрут возвращает 403;
 - для своего дома маршрут возвращает 200 и список участников.
+### Лев: fix `@home/shared` — необязательные поля (ветка `fix/shared-optional-fields`)
+
+`optionalText`, `optionalDateInput`, `optionalPriceInput`, `optionalId`: `.nullish().transform()` → `.nullable().transform().optional()`. Раньше в выведенных типах (`CreateExpenseInput` и др.) необязательные ключи были обязательными (`comment: string | null | undefined`), и при ручной сборке объекта (тесты, MCP, seed) их приходилось писать явно. Поведение валидации не изменилось. Добавлен тест на уровне типов. Проверено: lint, typecheck, shared 45, api unit 3 + e2e 13, `nest build`.

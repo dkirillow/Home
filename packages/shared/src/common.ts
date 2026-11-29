@@ -21,6 +21,11 @@ const isoDateString = z.union([z.iso.date(), z.iso.datetime({ offset: true })], 
 });
 
 // Пустая строка из формы = «не заполнено» → null (в PATCH null = «очистить поле»).
+//
+// Необязательные поля собраны как .nullable().transform(...).optional(), а не
+// .nullish().transform(...): .optional() должен быть снаружи, иначе в выведенном
+// типе ключ станет обязательным ({ comment: string | null | undefined }) и при
+// ручной сборке объекта (тесты, MCP, seed) его придётся писать явно.
 const emptyToNull = <T>(value: T): Exclude<T, ''> | null =>
   value === '' ? null : (value as Exclude<T, ''>);
 
@@ -28,14 +33,15 @@ export const requiredText = (max: number, emptyMessage: string) =>
   z.string().trim().min(1, emptyMessage).max(max, `Не длиннее ${max} символов`);
 
 export const optionalText = (max: number) =>
-  z.string().trim().max(max, `Не длиннее ${max} символов`).nullish().transform(emptyToNull);
+  z.string().trim().max(max, `Не длиннее ${max} символов`).nullable().transform(emptyToNull).optional();
 
 export const dateInput = isoDateString.transform((value) => new Date(value));
 
 export const optionalDateInput = z
   .union([z.literal(''), isoDateString], { error: DATE_ERROR })
-  .nullish()
-  .transform((value) => (value ? new Date(value) : emptyToNull(value)));
+  .nullable()
+  .transform((value) => (value ? new Date(value) : emptyToNull(value)))
+  .optional();
 
 // Сумма в рублях. coerce: из формы и query число приходит строкой.
 export const amountInput = z.coerce
@@ -49,11 +55,12 @@ export const optionalPriceInput = z
     z.literal(''),
     z.coerce.number().int('Цена — целое число рублей').min(0, 'Цена не может быть меньше 0').max(MAX_AMOUNT, 'Слишком большая цена'),
   ])
-  .nullish()
-  .transform(emptyToNull);
+  .nullable()
+  .transform(emptyToNull)
+  .optional();
 
 // Ссылка на другую запись (assetId, assigneeId): '' из селекта «не выбрано» → null.
-export const optionalId = z.string().trim().nullish().transform(emptyToNull);
+export const optionalId = z.string().trim().nullable().transform(emptyToNull).optional();
 
 export const searchQuery = z.string().trim().max(100).optional();
 
