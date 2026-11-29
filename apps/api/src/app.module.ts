@@ -4,6 +4,7 @@ import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { HouseholdsModule } from './modules/households/households.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
@@ -12,7 +13,8 @@ import { AuthModule } from './modules/auth/auth.module.js';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     HealthModule,
-    AuthModule,                            //Подключаем маршруты и сервис Auth
+    AuthModule,
+    HouseholdsModule, //Подключаем защищённые маршруты домов
   ],
 })
 export class AppModule {}

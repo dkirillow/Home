@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService, } from '@nestjs/config';  //Доступ �
 import { JwtModule } from '@nestjs/jwt';                        //Настройка JwtService
 import { AuthController } from './auth.controller.js';          //HTTP-маршруты Auth
 import { AuthService } from './auth.service.js';                //Бизнес-логика Auth
-
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js'; //Общая проверка JWT
 @Module({
   imports: [
     JwtModule.registerAsync({                                   //Настраиваем JwtService через переменные окружения
@@ -15,8 +15,8 @@ import { AuthService } from './auth.service.js';                //Бизнес-�
       })})],
 
   controllers: [AuthController],    //Регистрируем четыре HTTP-маршрута
-  providers: [AuthService],         //Регистрируем бизнес-логику
-  exports: [AuthService, JwtModule] //Разрешаем использовать сервис другим модулям. Позже понадобится JwtAuthGuard
+  providers: [AuthService, JwtAuthGuard],         //Регистрируем бизнес-логику. Проверка JWT до вызова контроллера
+  exports: [AuthService, JwtModule, JwtAuthGuard] //Разрешаем использовать сервис другим модулям.
        
 })
 export class AuthModule {}
