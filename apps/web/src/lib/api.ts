@@ -1,5 +1,15 @@
 //общая браузерная функция запросов с обработкой HTTP-ошибок
 
+export class ApiError extends Error {//Ошибка API с HTTP-статусом ответа
+  constructor(
+    public readonly status: number,  //HTTP-статус: 400, 401, 500 и другие
+                   message: string,  //Сообщение backend
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function api<T>(   //Общая асинхронная функция запросов
   path: string,                 // Путь запроса без /api
   options: RequestInit = {},    // Метод, заголовки и тело запроса
@@ -19,15 +29,26 @@ export async function api<T>(   //Общая асинхронная функци
     credentials: "include",     // Разрешаем браузеру отправлять cookie
   });
 
-  if (!response.ok) {           //Отдельно обрабатываем HTTP-ошибку
-    const error = await response.json().catch(() => null); //Пробуем прочитать JSON ошибки
+  if (!response.ok) {
+  const error: unknown = await response
+    .json()
+    .catch(() => null); //Пробуем получить сообщение backend
 
-    throw new Error(
-      error?.message || `Ошибка запроса: ${response.status}`, //Передаём ошибку вызывающему коду
-    );
-  }
+  const message =
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+      ? error.message
+      : `Ошибка запроса: ${response.status}`;
+
+  throw new ApiError(
+    response.status,
+    message,
+  ); //Сохраняем статус и понятное сообщение
+}
 
   if (response.status === 204) {return undefined as T;}      // Ответ 204 не содержит JSON
   
-  return response.json();       // Возвращаем успешный JSON
+  return response.json();                                    // Возвращаем успешный JSON
 }
