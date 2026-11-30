@@ -108,5 +108,21 @@ describe('Payments API (e2e)', () => {
     await lev.delete(url(levHome, `/${id}`)).expect(204);
     const expense = await prisma.expense.findUnique({ where: { id: paid.body.expense.id } });
     expect(expense).toMatchObject({ paymentId: null, amount: 1800 });
+    // Платежа больше нет — расход стал обычным, его снова можно править
+    await lev.patch(`/api/households/${levHome}/expenses/${paid.body.expense.id}`).send({ amount: 1 }).expect(200);
+  });
+
+  it('PATCH оплаченного платежа меняет и расход; сам расход напрямую не правится и не удаляется', async () => {
+    const id = await createPayment('Отопление', '2026-12-29');
+    const paid = await lev.post(url(levHome, `/${id}/pay`)).expect(200);
+    const expenseUrl = `/api/households/${levHome}/expenses/${paid.body.expense.id}`;
+
+    await lev.patch(url(levHome, `/${id}`)).send({ amount: '2100', title: 'Отопление, декабрь' }).expect(200);
+    const expense = await lev.get(expenseUrl).expect(200);
+    expect(expense.body).toMatchObject({ amount: 2100, title: 'Отопление, декабрь', paymentId: id });
+
+    await lev.patch(expenseUrl).send({ amount: 1 }).expect(409);
+    await lev.delete(expenseUrl).expect(409);
+    expect(await expensesOf(id)).toBe(1);
   });
 });

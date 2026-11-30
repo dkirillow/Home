@@ -33,10 +33,20 @@ export class PaymentsService {
     return payment;
   }
 
-  // PATCH …/payments/:id
+  // PATCH …/payments/:id. Платёж главный: если он уже оплачен, его расход
+  // получает те же название, сумму и категорию (сам расход править нельзя).
+  // Расхода нет (PENDING или платёж отвязан) → updateMany обновит 0 строк, это не ошибка.
+  // dueDate не переносим: дата расхода — день оплаты, а не срок.
   async update(householdId: string, id: string, input: UpdatePaymentInput): Promise<Payment> {
     await this.findOne(householdId, id);
-    return this.prisma.payment.update({ where: { id }, data: input });
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.payment.update({ where: { id }, data: input });
+      await tx.expense.updateMany({
+        where: { paymentId: id },
+        data: { title: input.title, amount: input.amount, category: input.category },
+      });
+      return updated;
+    });
   }
 
   // DELETE …/payments/:id. Созданный оплатой расход остаётся (onDelete: SetNull в схеме).

@@ -9,7 +9,7 @@ describe('PaymentsService.pay — идемпотентность', () => {
   // tx — то, что Prisma передаёт внутрь $transaction(async (tx) => …)
   const tx = {
     payment: { findFirst: vi.fn(), update: vi.fn() },
-    expense: { create: vi.fn() },
+    expense: { create: vi.fn(), updateMany: vi.fn() },
   };
   const prisma = {
     $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -84,5 +84,18 @@ describe('PaymentsService.pay — идемпотентность', () => {
 
     await expect(service.pay('home-1', 'user-1', 'pay-of-home-2')).rejects.toBeInstanceOf(NotFoundException);
     expect(tx.expense.create).not.toHaveBeenCalled();
+  });
+
+  it('PATCH оплаченного платежа: в той же транзакции правит и его расход', async () => {
+    prisma.payment.findFirst.mockResolvedValue({ ...pending, status: 'PAID' }); // findOne
+    tx.payment.update.mockResolvedValue({ ...pending, amount: 1900 });
+
+    await service.update('home-1', 'pay-1', { amount: 1900 });
+
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(tx.expense.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: 'pay-1' },
+      data: { title: undefined, amount: 1900, category: undefined }, // undefined Prisma пропускает
+    });
   });
 });
