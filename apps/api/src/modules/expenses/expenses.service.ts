@@ -7,7 +7,7 @@ import type {
   UpdateExpenseInput,
 } from '@home/shared';
 import type { Expense } from '../../generated/prisma/client.js';
-import { currentMonth, getMonthRange, shiftMonth } from './month-range.js';
+import { currentMonth, getDayRange, getMonthRange, shiftMonth } from './month-range.js';
 
 // Бизнес-логика расходов, каждый метод получает houseHoldID первым аргументом
 // сервис работает только с записями одного дома (защита от Idor)
@@ -26,11 +26,19 @@ export class ExpensesService {
     });
   }
 
-  // GET …/expenses?from&to&category — новые сверху
+  // GET …/expenses?from&to&category — новые сверху.
+  // from и to — целые дни по Москве: с начала дня from до конца дня to включительно.
   findAll(householdId: string, query: ExpensesQuery): Promise<Expense[]> {
     const { from, to, category } = query;
     return this.prisma.expense.findMany({
-      where: { householdId, category, date: { gte: from, lte: to } },
+      where: {
+        householdId,
+        category,
+        date: {
+          gte: from ? getDayRange(from).from : undefined,
+          lt: to ? getDayRange(to).to : undefined,
+        },
+      },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     });
   }
