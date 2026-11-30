@@ -228,3 +228,20 @@
 - полная ручная проверка PATCH и DELETE;
 - проверка 401, 403 и 404 через пользовательский сценарий;
 - отдельные e2e-тесты Inventory API.
+## 01.12 — долг дня 2: AppShell
+
+### Лев: AppShell (ветка `feature/app-shell`)
+
+Готово:
+
+- `(dashboard)/layout.tsx`: все закрытые страницы под `AuthGate` Даниила и в `AppShell`. Главная `/` теперь защищена; временная `app/page.tsx` удалена (её место заняла `(dashboard)/page.tsx`).
+- `components/layout/`: `Header` (меню, Home, «Мой дом», профиль → «Настройки»), `SidebarDrawer` на `Sheet` (слева, 85% / 290 / 310 px, 280 мс, активный пункт), `HouseholdSwitcher` (пилюля; при нескольких домах — select), `ChatFab` (заглушка AI-чата), `PageHeader`, `LogoutButton`, `nav-items.ts`.
+- Пустые страницы разделов: главная, имущество, документы, финансы, дела и покупки, участники, настройки (кнопка «Выйти»), помощь.
+
+Проверено: lint, typecheck, `next build` (13 маршрутов), проверка в headless Chrome на 390 и 1440 px: Drawer закрывается 4 способами (крестик, клик вне, Escape, выбор пункта), активный пункт подсвечен, горизонтальной прокрутки нет.
+
+Найдено у Даниила (не правили, его файлы):
+
+- `useLogout`: после выхода пользователь попадает на `/` со старыми данными. `queryClient.clear()` не обновляет уже смонтированный `useQuery` в `HouseholdProvider`, guest-`AuthGate` видит старого `me` и редиректит на `/`. Проверенный фикс: `window.location.replace("/login")` вместо `router.replace` — полная перезагрузка сбрасывает кеш и скрытые (Activity) страницы с приватными данными.
+- `sheet.tsx`: по методичке фон под Drawer — `backdrop-blur` 10 px + `bg-black/20`, сейчас `blur-xs` + `bg-black/10`.
+- В dev Next пишет «Could not validate … instant navigation» для всех страниц под `AuthGate` (и `/login`): клиентская проверка сессии рендерит Skeleton вместо страницы. Не ошибка работы, решить вместе (`export const instant = false` или перенос проверки сессии).
