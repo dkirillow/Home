@@ -4,9 +4,10 @@ import { TIMEZONE, toDateKey } from '@home/shared';
 // Пример: расход 1 декабря в 01:00 по Москве — это 30 ноября 22:00 UTC.
 // По UTC он попал бы в ноябрь, по Москве он декабрьский — так и должно быть.
 
-export type MonthRange = {
-  from: Date; // включительно: 1-е число 00:00 по Москве
-  to: Date; // НЕ включительно: 1-е число следующего месяца 00:00 по Москве
+// Полуоткрытый интервал для запроса в БД: date >= from И date < to.
+export type DateRange = {
+  from: Date; // включительно: начало периода, 00:00 по Москве
+  to: Date; // НЕ включительно: начало следующего периода, 00:00 по Москве
 };
 
 // Смещение часового пояса от UTC в миллисекундах на момент date: 'GMT+03:00' → 3 ч.
@@ -20,9 +21,10 @@ function timeZoneOffsetMs(date: Date): number {
   return sign * (Number(match[2]) * 60 + Number(match[3])) * 60_000;
 }
 
-// Полночь 1-го числа месяца по Москве, выраженная в UTC.
-function startOfMonth(year: number, month: number): Date {
-  const utcMidnight = Date.UTC(year, month - 1, 1); // месяцы в Date.UTC с 0
+// Полночь указанного дня по Москве, выраженная в UTC.
+// Date.UTC сам переносит переполнение: (2026, 12, 32) → 1 января 2027.
+function startOfDay(year: number, month: number, day: number): Date {
+  const utcMidnight = Date.UTC(year, month - 1, day); // месяцы в Date.UTC с 0
   return new Date(utcMidnight - timeZoneOffsetMs(new Date(utcMidnight)));
 }
 
@@ -38,9 +40,15 @@ export function currentMonth(now: Date = new Date()): string {
   return toDateKey(now).slice(0, 7);
 }
 
-// Границы месяца для запроса в БД: date >= from И date < to.
-export function getMonthRange(month: string = currentMonth()): MonthRange {
+// Границы месяца по Москве: '2026-12' → [01.12 00:00 МСК, 01.01 00:00 МСК).
+export function getMonthRange(month: string = currentMonth()): DateRange {
   const [year, mon] = month.split('-').map(Number) as [number, number];
-  const next = shiftMonth(month, 1).split('-').map(Number) as [number, number];
-  return { from: startOfMonth(year, mon), to: startOfMonth(next[0], next[1]) };
+  return { from: startOfDay(year, mon, 1), to: startOfDay(year, mon + 1, 1) };
+}
+
+// Календарный день по Москве, в который попадает date: [00:00 МСК, 00:00 МСК следующего дня).
+// Для фильтров ?from&to: «по 31.12» должно включать весь день 31.12, а не только его начало.
+export function getDayRange(date: Date): DateRange {
+  const [year, mon, day] = toDateKey(date).split('-').map(Number) as [number, number, number];
+  return { from: startOfDay(year, mon, day), to: startOfDay(year, mon, day + 1) };
 }

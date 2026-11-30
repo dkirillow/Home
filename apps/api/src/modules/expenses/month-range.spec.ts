@@ -1,4 +1,4 @@
-import { currentMonth, getMonthRange, shiftMonth } from './month-range.js';
+import { currentMonth, getDayRange, getMonthRange, shiftMonth } from './month-range.js';
 
 describe('getMonthRange — границы месяца по Москве', () => {
   it('обычный месяц: с 1-го 00:00 МСК до 1-го следующего', () => {
@@ -30,5 +30,18 @@ describe('shiftMonth', () => {
 describe('currentMonth', () => {
   it('считает по Москве: 30.11 22:00 UTC — уже декабрь', () => {
     expect(currentMonth(new Date('2026-11-30T22:00:00Z'))).toBe('2026-12');
+  });
+});
+
+describe('getDayRange — целый день по Москве', () => {
+  it('дата из формы (UTC-полночь) → весь московский день', () => {
+    expect(getDayRange(new Date('2026-12-31'))).toEqual({
+      from: new Date('2026-12-30T21:00:00Z'), // 31.12 00:00 МСК
+      to: new Date('2026-12-31T21:00:00Z'), // 01.01 00:00 МСК
+    });
+  });
+
+  it('поздний вечер по UTC — уже следующий день в Москве', () => {
+    expect(getDayRange(new Date('2026-12-31T22:00:00Z')).from).toEqual(new Date('2026-12-31T21:00:00Z'));
   });
 });

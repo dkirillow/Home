@@ -73,6 +73,16 @@ describe('Expenses API (e2e)', () => {
     expect(later.body).toHaveLength(0);
   });
 
+  it('фильтр to включает весь последний день по Москве', async () => {
+    const late = await lev
+      .post(url(levHome))
+      .send({ title: 'Поздний', amount: 1, category: 'OTHER', date: '2026-12-31T15:00:00+03:00' })
+      .expect(201);
+    const res = await lev.get(url(levHome)).query({ from: '2026-12-31', to: '2026-12-31' }).expect(200);
+    expect(res.body.map((e: { id: string }) => e.id)).toEqual([late.body.id]);
+    await lev.delete(url(levHome, late.body.id)).expect(204);
+  });
+
   it('PATCH меняет только присланные поля', async () => {
     const res = await lev.patch(url(levHome, expenseId)).send({ amount: 2000 }).expect(200);
     expect(res.body).toMatchObject({ title: 'Продукты', amount: 2000 });
