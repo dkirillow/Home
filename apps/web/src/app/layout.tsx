@@ -4,6 +4,7 @@ import { Inter } from "next/font/google"; //Подключение шрифта 
 import "./globals.css";                   //Подключение общих стилей
 import { QueryProvider } from "@/providers/QueryProvider"; // Общий кеш запросов
 import { Toaster } from "sonner"; // Область показа уведомлений
+import { HouseholdProvider } from "@/providers/HouseholdProvider"; //Текущий пользователь и дом
 
 const inter = Inter({                     //Создаём настройку шрифта.
   subsets: ["latin", "cyrillic"],         //Поддержка латиницы и кириллицы.
@@ -24,7 +25,9 @@ export default function RootLayout({                //Корневая обол�
     <html lang="ru"> 
       <body className={inter.variable}>
       <QueryProvider>
+        <HouseholdProvider>
          {children}
+        </HouseholdProvider>
          <Toaster position="top-right" />
         </QueryProvider>
       </body>
