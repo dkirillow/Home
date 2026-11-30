@@ -102,3 +102,27 @@
 ### Лев: fix `@home/shared` — необязательные поля (ветка `fix/shared-optional-fields`)
 
 `optionalText`, `optionalDateInput`, `optionalPriceInput`, `optionalId`: `.nullish().transform()` → `.nullable().transform().optional()`. Раньше в выведенных типах (`CreateExpenseInput` и др.) необязательные ключи были обязательными (`comment: string | null | undefined`), и при ручной сборке объекта (тесты, MCP, seed) их приходилось писать явно. Поведение валидации не изменилось. Добавлен тест на уровне типов. Проверено: lint, typecheck, shared 45, api unit 3 + e2e 13, `nest build`.
+
+## 29.11 — воскресенье (фора к дню 2)
+
+### Лев: Expenses API, сервис (ветка `feature/expenses-api`, PR завтра)
+
+Готово:
+- `ExpensesModule` + `ExpensesService`: `create`, `findAll` (фильтры `from`/`to`/`category`, новые сверху), `findOne`, `update`, `remove`. Во всех запросах `householdId`; чужая или несуществующая запись → 404.
+- Unit-тесты сервиса (4) на изоляцию домов: `householdId` и автор не подменяются через тело, чужая запись → 404, `update`/`delete` до БД не доходят.
+
+Проверено: lint, typecheck, shared 45, api unit 7. Тесты проверены «от обратного»: при перестановке полей в `create` и при удалении без проверки дома они падают.
+
+Дальше (пн 30.11): `ExpensesController` с guards Даниила (уже в `dev`), `getMonthRange` + `GET …/expenses/summary`, PR в `dev`. Доска GitHub Projects и issues дня 2 — утром.
+
+## 30.11 — день 2
+
+### Лев: Expenses API целиком (та же ветка)
+
+Готово:
+- `ExpensesController`: `/api/households/:hid/expenses` — GET (фильтры), GET `:id`, POST, PATCH, DELETE (204); `JwtAuthGuard` + `HouseholdMemberGuard` Даниила, `householdId` только из `@HouseholdId()`.
+- `GET …/expenses/summary?month=ГГГГ-ММ`: `total`, `byCategory` (крупные сверху), `averageLast3Months` (среднее за 3 полных месяца до выбранного). Месяц по Москве: `getMonthRange`, `shiftMonth`, `currentMonth` в `month-range.ts`.
+- e2e (10) на двух настоящих аккаунтах: 401 без cookie, 400 на неверное тело и месяц, 403 на чужой дом, 404 на чужой расход (IDOR), границы месяца по Москве, чужие расходы не попадают в сводку.
+
+Проверено: lint, typecheck, shared 45, api unit 14, e2e 23. Порядок роутов проверен «от обратного»: если `summary` объявить после `:id`, тесты summary падают.
+
