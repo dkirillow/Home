@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { CreateExpenseInput } from '@home/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -67,6 +67,15 @@ describe('ExpensesService', () => {
 
     await expect(service.update('home-1', 'x', { title: 'Взлом' })).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.remove('home-1', 'x')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.expense.update).not.toHaveBeenCalled();
+    expect(prisma.expense.delete).not.toHaveBeenCalled();
+  });
+
+  it('расход, созданный оплатой платежа, не правится и не удаляется → 409', async () => {
+    prisma.expense.findFirst.mockResolvedValue({ id: 'exp-1', householdId: 'home-1', paymentId: 'pay-1' });
+
+    await expect(service.update('home-1', 'exp-1', { amount: 1 })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.remove('home-1', 'exp-1')).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.expense.update).not.toHaveBeenCalled();
     expect(prisma.expense.delete).not.toHaveBeenCalled();
   });

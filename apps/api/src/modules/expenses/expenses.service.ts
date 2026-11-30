@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   CreateExpenseInput,
@@ -58,14 +58,24 @@ export class ExpensesService {
     id: string,
     input: UpdateExpenseInput,
   ): Promise<Expense> {
-    await this.findOne(householdId, id);
+    await this.findEditable(householdId, id);
     return this.prisma.expense.update({ where: { id }, data: input });
   }
 
   // DELETE …/expenses/:id
   async remove(householdId: string, id: string): Promise<void> {
-    await this.findOne(householdId, id);
+    await this.findEditable(householdId, id);
     await this.prisma.expense.delete({ where: { id } });
+  }
+
+  // Расход, созданный оплатой платежа, меняется только через платёж (платёж главный).
+  // Иначе платёж и расход разъедутся, а удаление оставит PAID-платёж без расхода.
+  private async findEditable(householdId: string, id: string): Promise<Expense> {
+    const expense = await this.findOne(householdId, id);
+    if (expense.paymentId) {
+      throw new ConflictException('Расход создан оплатой платежа — измените платёж');
+    }
+    return expense;
   }
 
   // GET …/expenses/summary?month=2026-12 (без month — текущий месяц по Москве)
