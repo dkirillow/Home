@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HouseholdsModule } from './modules/households/households.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
@@ -17,6 +18,7 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
     AuthModule,
     HouseholdsModule, //Подключаем защищённые маршруты домов
     ExpensesModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}
