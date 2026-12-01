@@ -1,21 +1,10 @@
-//Временная страница раздела «Финансы»: шелл уже работает, контент — по плану методички
+//Страница «Финансы». Серверная: только заголовок вкладки, всё живое — в FinancesView
 import type { Metadata } from "next";
-import { Wallet } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
+import { FinancesView } from "@/features/finances/components/FinancesView";
 
 export const metadata: Metadata = { title: "Финансы · Home" };
 
 export default function FinancesPage() {
-  return (
-    <>
-      <PageHeader title="Финансы" />
-      <EmptyState
-        icon={Wallet}
-        title="Здесь появятся расходы и платежи"
-        description="Сумма за месяц, расходы по категориям и предстоящие платежи — раздел в работе."
-      />
-    </>
-  );
+  return <FinancesView />;
 }
