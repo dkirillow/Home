@@ -261,3 +261,17 @@
 Проверено локально (`-p home-prodtest`, домен localhost, сертификат Caddy): сборка обоих образов, миграции при старте, `/api/health` через Caddy, редирект HTTP → HTTPS, cookie `HttpOnly; Secure; SameSite=Lax`, Swagger, браузерная проверка AppShell через прод-стек. Память в работе: ~235 МБ на весь стек.
 
 Найдено и исправлено: `prisma generate` выбирает расширение импортов по `tsconfig.json` — его нужно копировать в образ до `pnpm install`, иначе клиент импортирует `.ts` и api падает при старте.
+
+## 01.12 — день 3
+
+### Лев: Tasks API (ветка `feature/tasks-api`)
+
+Готово:
+
+- `/api/households/:hid/tasks`: GET `?filter=all|today|upcoming|done`, GET `/stats` (`active`, `today`, `doneThisWeek`), GET `/:id`, POST, PATCH (выполнить = `{ status: 'DONE' }`), DELETE.
+- `today` = не выполнено и срок сегодня или просрочено; `upcoming` = не выполнено и срок с завтра; без срока — только во «Все». Границы дня и недели — по Москве.
+- `completedAt` ставит сервер: TODO → DONE — «сейчас», повторный DONE время не сдвигает, DONE → TODO — null.
+- `assigneeId` и `assetId` из тела проверяются: исполнитель должен состоять в доме, предмет — принадлежать дому, иначе 400.
+- Помощники дат перенесены из `modules/expenses/month-range.ts` в `common/dates/moscow-ranges.ts` (нужны расходам, делам и дашборду), добавлен `getWeekRange`.
+
+Проверено: lint, typecheck, api unit 46, e2e 40 (7 — tasks), Swagger. Три правила проверены «от обратного»: проверка связей, повторный DONE, `today` без выполненных.
