@@ -2,7 +2,6 @@
 
 //Тут находится общая форма входа и регистрации
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -71,9 +70,6 @@ export function AuthForm({
   //Преобразуем строковый режим в удобное логическое значение
   const isRegister = mode === "register";
 
-  //router выполняет переход после успешной авторизации
-  const router = useRouter();
-
   //queryClient управляет общим кешем запросов приложения
   const queryClient = useQueryClient();
 
@@ -128,7 +124,7 @@ export function AuthForm({
       );
 
       //Не оставляем форму входа в истории браузера
-      router.replace("/");
+      window.location.replace("/");
     } catch (error) {
       //Показываем сообщение backend или понятную общую ошибку
       toast.error(
