@@ -17,3 +17,6 @@ apps/api/src/generated/
 # системное
 .DS_Store
 *.log
+
+# локальное хранилище пользовательских документов
+apps/api/uploads/
