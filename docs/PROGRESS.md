@@ -245,3 +245,19 @@
 - `useLogout`: после выхода пользователь попадает на `/` со старыми данными. `queryClient.clear()` не обновляет уже смонтированный `useQuery` в `HouseholdProvider`, guest-`AuthGate` видит старого `me` и редиректит на `/`. Проверенный фикс: `window.location.replace("/login")` вместо `router.replace` — полная перезагрузка сбрасывает кеш и скрытые (Activity) страницы с приватными данными.
 - `sheet.tsx`: по методичке фон под Drawer — `backdrop-blur` 10 px + `bg-black/20`, сейчас `blur-xs` + `bg-black/10`.
 - В dev Next пишет «Could not validate … instant navigation» для всех страниц под `AuthGate` (и `/login`): клиентская проверка сессии рендерит Skeleton вместо страницы. Не ошибка работы, решить вместе (`export const instant = false` или перенос проверки сессии).
+
+## 01.12 — деплой на VPS вместо Vercel + Railway
+
+Решение команды: деплой на VPS Льва (Ubuntu, 2 ядра, 2 ГБ + swap), на место kairos, домен kaiross.site на время разработки.
+
+### Лев: Docker и прод-стек (ветка `chore/deploy`)
+
+Готово:
+
+- `apps/api/Dockerfile`, `apps/web/Dockerfile` (сборка из корня монорепо, pnpm 12.9.1, Node 24), `.dockerignore`.
+- `deploy/compose.prod.yaml`: Caddy (HTTPS, `/api/*` → api, остальное → web), api (`prisma migrate deploy` при старте), web, Postgres 17 без открытых портов; явное имя проекта `home`, чтобы не пересечься со стеком kairos (`deploy`).
+- `deploy/Caddyfile`, `deploy/.env.example` (без секретов), `deploy/README.md` (первый запуск, обновление, откат на kairos).
+
+Проверено локально (`-p home-prodtest`, домен localhost, сертификат Caddy): сборка обоих образов, миграции при старте, `/api/health` через Caddy, редирект HTTP → HTTPS, cookie `HttpOnly; Secure; SameSite=Lax`, Swagger, браузерная проверка AppShell через прод-стек. Память в работе: ~235 МБ на весь стек.
+
+Найдено и исправлено: `prisma generate` выбирает расширение импортов по `tsconfig.json` — его нужно копировать в образ до `pnpm install`, иначе клиент импортирует `.ts` и api падает при старте.

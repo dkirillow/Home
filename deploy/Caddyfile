@@ -1,0 +1,14 @@
+# Caddy сам получает и продлевает HTTPS-сертификат для DOMAIN, а HTTP перенаправляет на HTTPS.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API напрямую в NestJS, мимо Next: быстрее, и нет лимита прокси Next на размер файлов документов
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+
+	# Всё остальное — страницы Next
+	handle {
+		reverse_proxy web:3000
+	}
+}
