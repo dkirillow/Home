@@ -1,4 +1,4 @@
-import { currentMonth, getDayRange, getMonthRange, shiftMonth } from './month-range.js';
+import { currentMonth, getDayRange, getMonthRange, getWeekRange, shiftMonth } from './moscow-ranges.js';
 
 describe('getMonthRange — границы месяца по Москве', () => {
   it('обычный месяц: с 1-го 00:00 МСК до 1-го следующего', () => {
@@ -43,5 +43,29 @@ describe('getDayRange — целый день по Москве', () => {
 
   it('поздний вечер по UTC — уже следующий день в Москве', () => {
     expect(getDayRange(new Date('2026-12-31T22:00:00Z')).from).toEqual(new Date('2026-12-31T21:00:00Z'));
+  });
+});
+
+describe('getWeekRange', () => {
+  const week = (iso: string) => {
+    const { from, to } = getWeekRange(new Date(iso));
+    return [from.toISOString(), to.toISOString()];
+  };
+  const DEC_WEEK = ['2026-11-29T21:00:00.000Z', '2026-12-06T21:00:00.000Z']; // пн 30.11 – пн 07.12 по Москве
+
+  it('среда → неделя с понедельника 00:00 по Москве', () => {
+    expect(week('2026-12-02T12:00:00Z')).toEqual(DEC_WEEK);
+  });
+
+  it('понедельник 00:30 по Москве (ещё воскресенье по UTC) — уже новая неделя', () => {
+    expect(week('2026-11-29T21:30:00Z')).toEqual(DEC_WEEK);
+  });
+
+  it('воскресенье 23:59 по Москве — последний день той же недели', () => {
+    expect(week('2026-12-06T20:59:00Z')).toEqual(DEC_WEEK);
+  });
+
+  it('неделя через Новый год', () => {
+    expect(week('2027-01-01T12:00:00Z')).toEqual(['2026-12-27T21:00:00.000Z', '2027-01-03T21:00:00.000Z']);
   });
 });

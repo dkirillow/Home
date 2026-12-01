@@ -1,6 +1,7 @@
 import { TIMEZONE, toDateKey } from '@home/shared';
 
-// Месяцы считаем по календарю Москвы, а сервер (Railway) живёт в UTC.
+// Общие границы периодов по календарю Москвы: расходы, дела, дашборд.
+// Месяцы, дни и недели считаем по Москве, а сервер живёт в UTC.
 // Пример: расход 1 декабря в 01:00 по Москве — это 30 ноября 22:00 UTC.
 // По UTC он попал бы в ноябрь, по Москве он декабрьский — так и должно быть.
 
@@ -51,4 +52,14 @@ export function getMonthRange(month: string = currentMonth()): DateRange {
 export function getDayRange(date: Date): DateRange {
   const [year, mon, day] = toDateKey(date).split('-').map(Number) as [number, number, number];
   return { from: startOfDay(year, mon, day), to: startOfDay(year, mon, day + 1) };
+}
+
+// Неделя по Москве, в которую попадает date: [понедельник 00:00 МСК, следующий понедельник 00:00 МСК).
+// Для «выполнено за неделю» в статистике дел.
+export function getWeekRange(date: Date): DateRange {
+  const [year, mon, day] = toDateKey(date).split('-').map(Number) as [number, number, number];
+  // getUTCDay: 0 — воскресенье, 1 — понедельник… Сколько дней назад был понедельник:
+  // пн → 0, вт → 1, …, вс → 6
+  const daysSinceMonday = (new Date(Date.UTC(year, mon - 1, day)).getUTCDay() + 6) % 7;
+  return { from: startOfDay(year, mon, day - daysSinceMonday), to: startOfDay(year, mon, day - daysSinceMonday + 7) };
 }
