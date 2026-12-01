@@ -9,6 +9,7 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TasksModule } from './modules/tasks/tasks.module.js';
+import { ShoppingModule } from './modules/shopping/shopping.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
@@ -23,6 +24,7 @@ import { TasksModule } from './modules/tasks/tasks.module.js';
     PaymentsModule,
     InventoryModule,
     TasksModule,
+    ShoppingModule,
   ],
 })
 export class AppModule {}
