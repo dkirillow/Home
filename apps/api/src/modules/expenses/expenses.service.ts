@@ -7,7 +7,7 @@ import type {
   UpdateExpenseInput,
 } from '@home/shared';
 import type { Expense } from '../../generated/prisma/client.js';
-import { currentMonth, getDayRange, getMonthRange, shiftMonth } from './month-range.js';
+import { currentMonth, getDayRange, getMonthRange, shiftMonth } from '../../common/dates/moscow-ranges.js';
 
 // Бизнес-логика расходов, каждый метод получает houseHoldID первым аргументом
 // сервис работает только с записями одного дома (защита от Idor)

@@ -8,6 +8,7 @@ import { HouseholdsModule } from './modules/households/households.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { TasksModule } from './modules/tasks/tasks.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
@@ -20,7 +21,8 @@ import { InventoryModule } from './modules/inventory/inventory.module.js';
     HouseholdsModule, //Подключаем защищённые маршруты домов
     ExpensesModule,
     PaymentsModule,
-    InventoryModule
+    InventoryModule,
+    TasksModule,
   ],
 })
 export class AppModule {}
