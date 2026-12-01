@@ -275,3 +275,9 @@
 - Помощники дат перенесены из `modules/expenses/month-range.ts` в `common/dates/moscow-ranges.ts` (нужны расходам, делам и дашборду), добавлен `getWeekRange`.
 
 Проверено: lint, typecheck, api unit 46, e2e 40 (7 — tasks), Swagger. Три правила проверены «от обратного»: проверка связей, повторный DONE, `today` без выполненных.
+
+### Лев: Shopping API (ветка `feature/shopping-api`, отведена от `feature/tasks-api`)
+
+Готово: `/api/households/:hid/shopping` — GET (некупленное сверху, новые первыми), POST, PATCH (купили = `{ isBought: true }`), DELETE.
+
+Проверено: lint, typecheck, api unit 49 (3 — shopping), e2e 44 (4 — shopping). Изоляция домов проверена «от обратного»: без `householdId` в списке падают unit- и e2e-тест.
