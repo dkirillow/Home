@@ -8,6 +8,7 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(1, 'JWT_SECRET не задан'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  STORAGE_DIR: z.string().min(1, "STORAGE_DIR не задан").default("./uploads"), //Папка физического хранения пользовательских документов
 });
 
 export type Env = z.infer<typeof envSchema>;
