@@ -5,6 +5,9 @@ import { House } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 
+//Главная ждёт проверки сессии, поэтому исключаем её из instant-проверки
+export const instant = false;
+
 export const metadata: Metadata = { title: "Home" };
 
 export default function HomePage() {

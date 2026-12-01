@@ -1,6 +1,7 @@
 import { INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser'; //Преобразует Cookie в request.cookies
+import {HttpExceptionFilter} from './common/filters/http-exception.filter.js';
 
 export const API_PREFIX = 'api';
 
@@ -17,6 +18,9 @@ export function setupApp(app: INestApplication): void {
   // schema (@Body({ schema }), @Query({ schema }), @Param('id', { schema })).
   // Ошибка → 400. Остальные параметры пропускает без изменений.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+
+  //Приводим ошибки всех HTTP-маршрутов к единому формату
+  app.useGlobalFilters(new HttpExceptionFilter());
 
   // По SIGTERM (Ctrl+C, рестарт на Railway) Nest вызовет onModuleDestroy
   // и PrismaService закроет соединения с БД.

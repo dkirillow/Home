@@ -24,8 +24,13 @@ export class AuthService {
       select: { id: true },                                    //Получаем только ID
     });
 
-    if (existingUser) { 
-      throw new ConflictException('Пользователь с таким email уже существует',);} //Не разрешаем повторную регистрацию
+    if (existingUser) {
+      //Не разрешаем повторную регистрацию с занятым email
+      throw new ConflictException({
+        code: 'EMAIL_TAKEN',
+        message: 'Email уже используется',
+      });
+    }
 
     const passwordHash = await hash(input.password, 12);                          //Превращаем пароль в необратимый хеш
 
@@ -63,8 +68,9 @@ export class AuthService {
     } catch (error) {
       
       if ( error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') { //P2002 означает нарушение уникальности в базе
-        throw new ConflictException('Пользователь с таким email уже существует',);}
-    throw error;                                                                              //Неизвестную ошибку передаём дальше
+        throw new ConflictException({code: 'EMAIL_TAKEN', message: 'Email уже используется'});
+      }
+      throw error;                                                                              //Неизвестную ошибку передаём дальше
     }
   }
 
