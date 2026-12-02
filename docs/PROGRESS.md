@@ -481,6 +481,15 @@
 - карточка подтверждения задачи;
 - вложение файла с подтверждением сохранения документа.
 
+## 02.12 — CD: автодеплой из main (Лев)
+
+- `.github/workflows/deploy.yml`: push в `main` (merge PR) → CI (`ci.yml` через `workflow_call`) → ssh на VPS → `deploy/deploy.sh`. Ручной запуск — `workflow_dispatch`. `dev` не деплоится.
+- `deploy/deploy.sh`: `git merge --ff-only origin/main`, сборка api и web по очереди, `up -d`, `image prune`, проверка `/api/health` до 2 минут; `flock` от двух деплоев сразу.
+- Безопасность: отдельный ключ, в `authorized_keys` ограничен `command="…/deploy.sh"`; отпечаток сервера в секрете `DEPLOY_KNOWN_HOSTS`, без `StrictHostKeyChecking=no`.
+- `compose.prod.yaml`: volume `uploads_data` для документов (раньше файлы жили в контейнере и пропали бы при первом же автодеплое), `LLM_API_KEY` и `AI_TOOLS_MODE` для AI-чата.
+- `ci.yml`: push в `main` больше не дублирует CI — его запускает `deploy.yml`.
+
+Проверено: `bash -n`, `docker compose config`, YAML workflow. Сам деплой из Actions ещё не запускался — нужны секреты и ключ на сервере (deploy/README.md, «Автодеплой»).
 ## Даниил 02.12 — интерфейс AI-чата
 
 Готово:
