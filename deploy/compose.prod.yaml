@@ -1,0 +1,75 @@
+# Production-стек Home на VPS: Caddy (HTTPS) → web (Next) и api (NestJS) → db (Postgres).
+# Запуск — см. deploy/README.md. Секреты берутся из deploy/.env (в Git его нет).
+
+# Явное имя проекта. Без него Compose взял бы имя папки — «deploy», —
+# а так уже называется стек kairos на сервере: Compose счёл бы его контейнеры своими.
+name: home
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: home
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в deploy/.env}
+      POSTGRES_DB: home
+    volumes:
+      - db_data:/var/lib/postgresql/data # данные переживут пересоздание контейнера
+    healthcheck: # api стартует, только когда база реально принимает подключения
+      test: ["CMD-SHELL", "pg_isready -U home -d home"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # ports нет: база доступна только контейнерам внутри стека, не из интернета
+
+  api:
+    build:
+      context: .. # корень репо: api нужны packages/shared и pnpm-lock.yaml
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production # включает secure у cookie: только по HTTPS
+      PORT: 3001
+      DATABASE_URL: postgresql://home:${POSTGRES_PASSWORD}@db:5432/home?schema=public
+      JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в deploy/.env}
+      JWT_EXPIRES_IN: 7d
+      WEB_ORIGIN: https://${DOMAIN:?задайте DOMAIN в deploy/.env}
+      STORAGE_DIR: /data/uploads # файлы документов — в volume, иначе каждый деплой их стирал бы
+      LLM_API_KEY: ${LLM_API_KEY:-} # ключ Polza для AI-чата; пусто — чат отвечает ошибкой, остальное работает
+      AI_TOOLS_MODE: ${AI_TOOLS_MODE:-direct} # direct, пока нет MCP-сервера; потом mcp
+    volumes:
+      - uploads_data:/data/uploads
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+      - api
+    ports: # единственный сервис, открытый наружу
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # сертификаты Let's Encrypt: без volume Caddy запрашивал бы их заново при каждом рестарте
+      - caddy_config:/config
+
+volumes:
+  db_data:
+  uploads_data: # загруженные документы
+  caddy_data:
+  caddy_config:
