@@ -12,6 +12,7 @@ import {
   type UpdateShoppingItemInput,
   type UpdateTaskInput,
 } from "../api/tasks.api";
+import { invalidateDashboard } from "@/features/dashboard/hooks/useDashboard";
 
 //Ключи раздела. Задачи и покупки — разные ветки: отметка покупки не трогает задачи
 export const taskKeys = {
@@ -51,9 +52,12 @@ export function useTaskActions(householdId: string) {
   const queryClient = useQueryClient();
 
   //Выполненная задача переезжает из «Сегодня» в «Выполненные» и меняет счётчики,
-  //поэтому обновляем все списки и stats дома сразу
+  //поэтому обновляем все списки и stats дома сразу, а заодно карточку «Домашние дела» на главной
   async function refreshTasks() {
-    await queryClient.invalidateQueries({ queryKey: taskKeys.household(householdId) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: taskKeys.household(householdId) }),
+      invalidateDashboard(queryClient, householdId),
+    ]);
   }
 
   const create = useMutation({

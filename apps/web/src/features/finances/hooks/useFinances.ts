@@ -10,6 +10,7 @@ import {
   type PaymentsQuery,
   type UpdateExpenseInput,
 } from "../api/finances.api";
+import { invalidateDashboard } from "@/features/dashboard/hooks/useDashboard";
 
 //Все ключи раздела в одном месте, как inventoryKeys у имущества
 export const financeKeys = {
@@ -55,9 +56,13 @@ export function useFinanceActions(householdId: string) {
   const queryClient = useQueryClient();
 
   //Любое изменение задевает сразу несколько списков: «Оплачено» меняет платежи,
-  //добавляет расход и сдвигает сводку. Поэтому обновляем всё финансовое в доме.
+  //добавляет расход и сдвигает сводку. Поэтому обновляем всё финансовое в доме
+  //и карточку «Финансы» с «Ближайшими событиями» на главной.
   async function refreshFinances() {
-    await queryClient.invalidateQueries({ queryKey: financeKeys.household(householdId) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: financeKeys.household(householdId) }),
+      invalidateDashboard(queryClient, householdId),
+    ]);
   }
 
   const createExpense = useMutation({
