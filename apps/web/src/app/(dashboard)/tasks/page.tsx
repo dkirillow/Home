@@ -1,21 +1,13 @@
-//Временная страница раздела «Дела и покупки»: шелл уже работает, контент — по плану методички
+//Страница «Дела и покупки». Серверная: только заголовок вкладки, всё живое — в TasksView
 import type { Metadata } from "next";
-import { ListChecks } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
+import { TasksView } from "@/features/tasks/components/TasksView";
+
+//Раздел ждёт проверки сессии, поэтому исключаем его из instant-проверки (как главную)
+export const instant = false;
 
 export const metadata: Metadata = { title: "Дела и покупки · Home" };
 
 export default function TasksPage() {
-  return (
-    <>
-      <PageHeader title="Дела и покупки" />
-      <EmptyState
-        icon={ListChecks}
-        title="Здесь появятся дела и список покупок"
-        description="Раздел в работе."
-      />
-    </>
-  );
+  return <TasksView />;
 }
