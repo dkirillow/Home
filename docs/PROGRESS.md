@@ -519,3 +519,17 @@
 - завершить ручные проверки подтверждения и отмены, остановки ответа и смены дома/аккаунта;
 - согласовать обновление кеша Dashboard после создания задачи;
 - реализовать вложение файла в чат с подтверждением сохранения документа.
+
+## 02.12 — день 4, MCP-сервер, stdio (Лев)
+
+Готово:
+
+- `apps/mcp-server` на `@modelcontextprotocol/sdk` 1.x: 7 инструментов (`get_household_overview`, `search_home_inventory`, `search_household_documents`, `get_household_expenses`, `get_upcoming_payments`, `get_household_tasks`, `create_household_task`), транспорт stdio.
+- Данные только через REST API: `api-client.ts` — `fetch(HOME_API_URL + path)` с `Authorization: Bearer`, дом — из `GET /auth/me` (или `HOME_HOUSEHOLD_ID`). Ключа LLM и `JWT_SECRET` в сервере нет.
+- Названия, аргументы и форма ответов — как в `direct`-режиме AI; общие enum-схемы из `@home/shared`.
+- Ошибки API → `isError: true` с причиной для 4xx и без подробностей для 5xx; списки до 20 записей.
+- Из прототипа HomeMind взяты шаблоны (`textResult`/`errorResult`, описания «что делает / когда звать / чего не делает», `annotations`); моки и статический `MCP_API_KEY` не переносили.
+
+Проверено: typecheck, 22 unit-теста (каждый инструмент через MCP-клиент в памяти + api-client; мутационно — фильтр платежей, скрытие 5xx, фильтр документов по предмету); MCP Inspector CLI против локального API — все 7 инструментов на реальных данных, ошибка «чужой предмет» → 400 isError, неверный токен → 401 isError; изоляция: токен пользователя Б на дом А → 403.
+
+Дальше (день 5): Streamable HTTP `/mcp`, Dockerfile и сервис в compose, проверка в Claude Desktop, переключение `AI_TOOLS_MODE=mcp` с Даниилом.

@@ -1,0 +1,24 @@
+{
+  "name": "mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP-сервер Home: инструменты для AI поверх REST API (данные только через API)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start:stdio": "node dist/stdio.js",
+    "inspector": "pnpm build && npx @modelcontextprotocol/inspector node --env-file-if-exists=.env dist/stdio.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@home/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}
