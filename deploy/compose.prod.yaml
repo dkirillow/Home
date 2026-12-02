@@ -37,6 +37,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в deploy/.env}
       JWT_EXPIRES_IN: 7d
       WEB_ORIGIN: https://${DOMAIN:?задайте DOMAIN в deploy/.env}
+      STORAGE_DIR: /data/uploads # файлы документов — в volume, иначе каждый деплой их стирал бы
+      LLM_API_KEY: ${LLM_API_KEY:-} # ключ Polza для AI-чата; пусто — чат отвечает ошибкой, остальное работает
+      AI_TOOLS_MODE: ${AI_TOOLS_MODE:-direct} # direct, пока нет MCP-сервера; потом mcp
+    volumes:
+      - uploads_data:/data/uploads
 
   web:
     build:
@@ -65,5 +70,6 @@ services:
 
 volumes:
   db_data:
+  uploads_data: # загруженные документы
   caddy_data:
   caddy_config:

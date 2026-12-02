@@ -1,0 +1,57 @@
+# CD: каждый merge в main сам выкатывается на VPS. dev — для разработки, его не деплоим.
+# Методичка, раздел 9: «main всегда запускается и деплоится».
+# Схема: push в main → CI (тот же ci.yml) → ssh на сервер → deploy/deploy.sh там.
+name: Deploy
+
+on:
+  push:
+    branches: [main] # merge PR = push в main
+  workflow_dispatch: # кнопка «Run workflow» во вкладке Actions: передеплоить без нового коммита
+
+# Два деплоя одновременно не запускаем: второй ждёт первого.
+# cancel-in-progress: false — прерванная на середине сборка оставила бы сервер в полусостоянии.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml # красный CI → деплой не начнётся
+
+  deploy:
+    name: Выкатить на VPS
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # сборка Next на 2 ГБ RAM небыстрая
+    # environment: секреты хранятся в окружении production, в Settings → Environments
+    environment:
+      name: production
+      url: https://kaiross.site
+    steps:
+      # Ключ и отпечаток сервера — из секретов GitHub, в логах они скрыты.
+      # known_hosts заранее, а не StrictHostKeyChecking=no: так подменённый сервер не получит доступ.
+      - name: Подготовить SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # Команду не передаём: в authorized_keys на сервере этому ключу разрешён
+      # только deploy/deploy.sh (command="…"). Даже утёкший ключ не даст shell.
+      - name: Запустить deploy.sh на сервере
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST"
+
+      - name: Удалить ключ
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

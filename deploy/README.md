@@ -11,7 +11,7 @@
 ```bash
 # 1. Код
 cd /opt && git clone https://github.com/dkirillow/Home.git home
-cd /opt/home && git checkout dev          # пока идёт разработка; к релизу — main
+cd /opt/home && git checkout main         # на проде всегда main; dev — для разработки
 
 # 2. Секреты
 cd deploy && cp .env.example .env
@@ -32,7 +32,36 @@ docker compose -f compose.prod.yaml ps
 curl https://$(grep DOMAIN .env | cut -d= -f2)/api/health   # {"status":"ok","db":"up"}
 ```
 
-## Обновление после merge
+## Автодеплой (CD)
+
+Merge в `main` → GitHub Actions (`.github/workflows/deploy.yml`) прогоняет CI → по ssh запускает
+`deploy/deploy.sh` на сервере. Скрипт: `git merge --ff-only origin/main` → сборка api и web по очереди →
+`up -d` → проверка `/api/health`. Merge в `dev` ничего не деплоит.
+Передеплоить без нового коммита: Actions → Deploy → Run workflow.
+
+Настройка один раз:
+
+```bash
+# 1. На своём компьютере: отдельный ключ только для деплоя (без пароля — Actions не сможет его ввести)
+ssh-keygen -t ed25519 -N "" -C "home-deploy" -f ~/.ssh/home_deploy
+
+# 2. Там же собрать строку для сервера: этому ключу разрешён ТОЛЬКО deploy.sh (ни shell, ни проброса портов)
+echo "command=\"/opt/home/deploy/deploy.sh\",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty $(cat ~/.ssh/home_deploy.pub)"
+#    → эту строку дописать в ~/.ssh/authorized_keys пользователя, который владеет /opt/home
+
+# 3. Отпечаток сервера для known_hosts (сверить с ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub на сервере)
+ssh-keyscan -t ed25519 kaiross.site
+```
+
+4. GitHub → Settings → Environments → `production` → секреты:
+   `DEPLOY_SSH_KEY` (содержимое `~/.ssh/home_deploy`, приватный ключ), `DEPLOY_KNOWN_HOSTS` (вывод `ssh-keyscan`),
+   `DEPLOY_HOST` (`kaiross.site`), `DEPLOY_USER` (пользователь из шага 2).
+5. Settings → Branches: защитить `main` — только через PR и с зелёным CI.
+
+## Обновление руками
+
+Если Actions недоступен — то же самое одной командой на сервере: `/opt/home/deploy/deploy.sh`.
+Или по шагам:
 
 ```bash
 cd /opt/home && git pull
