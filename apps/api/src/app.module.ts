@@ -12,6 +12,7 @@ import { TasksModule } from './modules/tasks/tasks.module.js';
 import {DocumentsModule} from './modules/documents/documents.module.js';
 import { ShoppingModule } from './modules/shopping/shopping.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
@@ -29,6 +30,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     DocumentsModule, //Подключаем защищённые маршруты документов
     ShoppingModule,
     DashboardModule,
+    AiModule, //Подключаем защищённый потоковый чат
   ],
 })
 export class AppModule {}
