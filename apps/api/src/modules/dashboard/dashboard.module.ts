@@ -9,5 +9,6 @@ import { DashboardService } from './dashboard.service.js';
   imports: [AccessModule],
   controllers: [DashboardController],
   providers: [DashboardService],
+  exports: [DashboardService],
 })
 export class DashboardModule {}

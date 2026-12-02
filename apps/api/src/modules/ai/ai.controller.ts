@@ -17,6 +17,7 @@ import { HouseholdId } from '../../common/decorators/household-id.decorator.js';
 import { HouseholdMemberGuard } from '../../common/guards/household-member.guard.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { AiService } from './ai.service.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 @ApiTags('Home AI')
 @ApiParam({
@@ -27,6 +28,7 @@ import { AiService } from './ai.service.js';
 @UseGuards(
   JwtAuthGuard,
   HouseholdMemberGuard,
+  ThrottlerGuard
 )
 export class AiController {
   constructor(
