@@ -443,6 +443,20 @@
 - адаптивность на 390, 820 и 1440 px;
 - обновление Dashboard после интеграции с Львом.
 
+## 02.12 — день 4, Dashboard UI (Лев)
+
+Готово:
+
+- `features/dashboard`: `dashboardApi.get` и `useDashboard`, ключ `["dashboard", hid]`.
+- `components/dashboard`: `SummaryCard` (вся карточка — ссылка), `UpcomingEvents`, `DashboardView`.
+- Главная: 4 карточки (имущество, финансы, документы, дела) и «Ближайшие события» из `DashboardDto`; склонение подписей через `Intl.PluralRules`.
+- Сетка по методичке: 2×2, на ПК по центру до 640 px, меньше 360 px — одна колонка.
+- `invalidateDashboard(queryClient, hid)`: вызывается после мутаций дел и финансов.
+- `instant = false` на странице финансов.
+
+Проверено: typecheck, lint; в браузере — пустая главная, данные из всех разделов, задача из UI и «Оплачено» обновляют карточки и события, 390 и 340 px без горизонтальной прокрутки, без ошибок в консоли.
+
+Для Даниила: в `useAssetActions` и `useDocumentActions` (и после действий AI-чата) добавить `invalidateDashboard(queryClient, householdId)` из `@/features/dashboard/hooks/useDashboard`.
 ## Даниил 02.12 — подключение AI backend
 
 Готово:
