@@ -9,6 +9,7 @@ import {
 
 import {
   draftOutputSchema, //Проверяем результат инструмента перед показом карточки
+  type TaskDraft,
 } from '@/features/ai/api/ai-task.api';
 
 import {
@@ -28,6 +29,35 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const mine =
     message.role === 'user';
+
+  //Несколько вызовов создания задачи из одного ответа объединяем
+  //в одну карточку с единым подтверждением пользователя.
+  const taskDrafts: TaskDraft[] = [];
+
+  if (message.role === 'assistant') {
+    for (const part of message.parts) {
+      if (
+        !isToolUIPart(part) ||
+        getToolName(part) !==
+          'create_household_task' ||
+        part.state !==
+          'output-available'
+      ) {
+        continue;
+      }
+
+      const parsed =
+        draftOutputSchema.safeParse(
+          part.output,
+        );
+
+      if (parsed.success) {
+        taskDrafts.push(
+          parsed.data.draft,
+        );
+      }
+    }
+  }
 
   return (
     <article
@@ -116,16 +146,17 @@ export function ChatMessage({
             );
           }
 
-          //Стабильный ID вызова сохраняет решение внутри карточки
-          return (
-            <ConfirmAction
-              key={part.toolCallId}
-              householdId={householdId}
-              draft={parsed.data.draft}
-              disabled={busy}
-            />
-          );
+          //Корректные черновики покажем одной общей карточкой ниже.
+          return null;
         },
+      )}
+
+      {taskDrafts.length > 0 && !busy && (
+        <ConfirmAction
+          householdId={householdId}
+          drafts={taskDrafts}
+          disabled={busy}
+        />
       )}
     </article>
   );
