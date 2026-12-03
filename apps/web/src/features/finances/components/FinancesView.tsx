@@ -18,7 +18,7 @@ import { useCredits, useFinanceActions, usePayments, usePaymentSummary } from ".
 import { CategoryBars } from "./CategoryBars";
 import { formatRub } from "./finance-format";
 import { NewPaymentPanel } from "./NewPaymentPanel";
-import { isUpcoming, visiblePayments } from "./payment-tabs";
+import { isDueThisMonth, visiblePayments } from "./payment-tabs";
 import { PaymentsList } from "./PaymentsList";
 
 export function FinancesView() {
@@ -67,9 +67,10 @@ function FinancesContent({ householdId }: { householdId: string }) {
   //creditId → кредит: строке кредита нужен его прогресс
   const credits = new Map((creditsQuery.data ?? []).map((credit) => [credit.id, credit]));
 
-  //Счётчик — как вкладка «Предстоящие»: неделя вперёд и просроченные
-  const upcoming = payments.filter(isUpcoming);
-  const upcomingTotal = upcoming.reduce((sum, payment) => sum + payment.amount, 0);
+  //Счётчик сверху — всё, что ещё нужно оплатить в этом месяце (вместе с просроченными),
+  //включая платежи кредитов и подписок этого месяца. Пара к «Оплачено за месяц»
+  const dueThisMonth = payments.filter((payment) => isDueThisMonth(payment));
+  const dueThisMonthTotal = dueThisMonth.reduce((sum, payment) => sum + payment.amount, 0);
 
   const removing = removingPayment !== null && (actions.removePayment.isPending || actions.removeCredit.isPending);
 
@@ -131,7 +132,7 @@ function FinancesContent({ householdId }: { householdId: string }) {
         }
       />
 
-      {/* 2 счётчика: оплачено за месяц и платежи на неделю */}
+      {/* 2 счётчика за текущий месяц: сколько уже оплачено и сколько ещё оплатить */}
       {summaryQuery.isPending || paymentsQuery.isPending ? (
         <Skeleton className="h-28 w-full" />
       ) : summaryQuery.isError || paymentsQuery.isError ? (
@@ -146,8 +147,8 @@ function FinancesContent({ householdId }: { householdId: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <StatCard label="Оплачено за месяц" value={formatRub(summaryQuery.data.total)} icon={Wallet} />
           <StatCard
-            label={`Предстоящие платежи · ${formatRub(upcomingTotal)}`}
-            value={upcoming.length}
+            label={`Предстоящие платежи за месяц · ${dueThisMonth.length}`}
+            value={formatRub(dueThisMonthTotal)}
             icon={CalendarClock}
           />
         </div>
