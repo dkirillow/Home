@@ -191,6 +191,8 @@ model Payment {
   status      PaymentStatus   @default(PENDING)
   paidAt      DateTime?
   creditId    String? // платёж из графика кредита; null — обычный платёж
+  seriesId    String? // периодический платёж (подписка на N месяцев): общий id у всех месяцев
+  important   Boolean         @default(false) // звёздочка: вкладка «Важное»
   createdAt   DateTime        @default(now())
   household   Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
   credit      Credit?         @relation(fields: [creditId], references: [id], onDelete: SetNull)
@@ -198,6 +200,7 @@ model Payment {
 
   @@index([householdId, status, dueDate])
   @@index([creditId])
+  @@index([seriesId])
 }
 
 // Кредит = график платежей. Сами платежи — обычные Payment с creditId:
