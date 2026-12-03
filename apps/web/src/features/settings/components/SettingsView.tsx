@@ -1,6 +1,6 @@
 "use client";
 
-//Тут собирается страница «Настройки»: профиль, текущий дом, выход и подключение своего AI-клиента
+//Тут собирается страница «Настройки»: профиль, текущий дом, уведомления, выход и подключение своего AI-клиента
 import { MEMBER_ROLE_LABELS } from "@home/shared";
 
 import { LogoutButton } from "@/components/layout/logout-button";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHousehold } from "@/providers/HouseholdProvider";
 
 import { McpConnectCard } from "./McpConnectCard";
+import { NotificationsCard } from "./NotificationsCard";
 
 //Строка «подпись — значение» в карточке профиля
 function Row({ label, value }: { label: string; value: string }) {
@@ -40,6 +41,8 @@ export function SettingsView() {
               <Row label="Роль" value={MEMBER_ROLE_LABELS[household.role]} />
             </div>
           </Card>
+
+          <NotificationsCard />
 
           <McpConnectCard householdId={household.id} />
 
