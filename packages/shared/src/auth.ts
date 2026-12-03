@@ -34,6 +34,19 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// POST /api/auth/forgot-password
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+// POST /api/auth/reset-password. 32 random bytes in base64url are 43 characters.
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Недействительная ссылка сброса пароля'),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 // ---------- Ответы API ----------
 
 // Публичные данные пользователя. passwordHash сюда не попадает никогда.

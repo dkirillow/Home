@@ -35,7 +35,7 @@ export class AuthService {
     const passwordHash = await hash(input.password, 12);                          //Превращаем пароль в необратимый хеш
 
     try {                                                                         //Все три записи создаются вместе или вместе откатываются
-      const userId = await this.prisma.$transaction(
+      const user = await this.prisma.$transaction(
         async (transaction) => {
           const user = await transaction.user.create({                            //Создаём пользователя
             data: {
@@ -59,12 +59,15 @@ export class AuthService {
             },
           });
 
-          return user.id;                                                                     //Возвращаем ID из транзакции
+          return {
+            id: user.id,
+            tokenVersion: user.tokenVersion,
+          };                                                                                  //Возвращаем данные для новой сессии
         },
       );
 
       
-      return this.createSession(userId);                                                      //Создаём JWT и получаем безопасный профиль
+      return this.createSession(user.id, user.tokenVersion);                                  //Создаём JWT и получаем безопасный профиль
     } catch (error) {
       
       if ( error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') { //P2002 означает нарушение уникальности в базе
@@ -81,6 +84,7 @@ async login(input: LoginInput): Promise<AuthSession> {                          
     select: {
       id: true,
       passwordHash: true,
+      tokenVersion: true,
     },});
 
   if (!user) {throw new UnauthorizedException('Неверный email или пароль',);}            //Не раскрываем, существует ли такой email
@@ -91,7 +95,7 @@ async login(input: LoginInput): Promise<AuthSession> {                          
   
   if (!isPasswordValid) {throw new UnauthorizedException('Неверный email или пароль',);} //Не создаём JWT при неверном пароле
 
-  return this.createSession(user.id);                                                    //Создаём JWT и возвращаем безопасный профиль
+  return this.createSession(user.id, user.tokenVersion);                                 //Создаём JWT и возвращаем безопасный профиль
 }
 
   async getMe(userId: string): Promise<MeDto> {                                          //Получаем безопасные данные пользователя по его ID
@@ -127,10 +131,14 @@ async login(input: LoginInput): Promise<AuthSession> {                          
  
   private async createSession(                            //Создаём токен и собираем данные сессии
     userId: string,                                       //ID записывается внутрь JWT
+    tokenVersion: number,                                 //Версия позволяет отозвать старые JWT
   ): Promise<AuthSession> {
                                                           //Подписываем JWT и одновременно загружаем профиль
     const [accessToken, data] = await Promise.all([
-      this.jwtService.signAsync({ sub: userId }),
+      this.jwtService.signAsync({
+        sub: userId,
+        tokenVersion,
+      }),
       this.getMe(userId),
     ]);
 

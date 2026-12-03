@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService, } from '@nestjs/config';  //Доступ �
 import { JwtModule } from '@nestjs/jwt';                        //Настройка JwtService
 import { AuthController } from './auth.controller.js';          //HTTP-маршруты Auth
 import { AuthService } from './auth.service.js';                //Бизнес-логика Auth
+import { MailService } from './mail.service.js';                //Отправка писем восстановления пароля
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js'; //Общая проверка JWT
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js'; //Обща
       })})],
 
   controllers: [AuthController],    //Регистрируем четыре HTTP-маршрута
-  providers: [AuthService, JwtAuthGuard],         //Регистрируем бизнес-логику. Проверка JWT до вызова контроллера
+  providers: [AuthService, MailService, JwtAuthGuard], //Бизнес-логика, почта и проверка JWT
   exports: [AuthService, JwtModule, JwtAuthGuard] //Разрешаем использовать сервис другим модулям.
        
 })
