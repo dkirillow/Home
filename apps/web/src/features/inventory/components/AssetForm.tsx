@@ -1,12 +1,18 @@
 "use client";
 
 //Тут находится общая форма создания и редактирования имущества
-import { useForm } from "react-hook-form";
+import {
+  useForm,
+  useWatch,
+} from "react-hook-form";
 import { toast } from "sonner";
 import {
   ASSET_CATEGORIES,       //Допустимые категории
   ASSET_CATEGORY_LABELS,  //Русские названия категорий
   createAssetSchema,      //Общие правила проверки формы
+  purchaseDateError,     //Проверяет, что покупка не находится в будущем
+  toDateKey,             // Текущий календарный день по Москве
+  warrantyDateError,     // Проверяет связь покупки и гарантии
   type AssetCategory,     //Тип одной категории
 } from "@home/shared";
 import { Button } from "@/components/ui/button";
@@ -48,32 +54,16 @@ function getDefaultValues(
 ): AssetFormValues {
   return {
     name: asset?.name ?? "",
-    category:
-      asset?.category ?? "OTHER",
-    manufacturer:
-      asset?.manufacturer ?? "",
+    category: asset?.category ?? "OTHER",
+    manufacturer: asset?.manufacturer ?? "",
     model: asset?.model ?? "",
-    price:
-      asset?.price?.toString() ?? "",
-    purchaseDate:
-      getDateInputValue(
-        asset?.purchaseDate,
-      ),
-    warrantyUntil:
-      getDateInputValue(
-        asset?.warrantyUntil,
-      ),
-    serialNumber:
-      asset?.serialNumber ?? "",
+    price: asset?.price?.toString() ?? "",
+    purchaseDate: getDateInputValue( asset?.purchaseDate),
+    warrantyUntil: getDateInputValue( asset?.warrantyUntil),
+    serialNumber: asset?.serialNumber ?? "",
     notes: asset?.notes ?? "",
-    lastServiceAt:
-      getDateInputValue(
-        asset?.lastServiceAt,
-      ),
-    nextServiceAt:
-      getDateInputValue(
-        asset?.nextServiceAt,
-      ),
+    lastServiceAt: getDateInputValue( asset?.lastServiceAt ),
+    nextServiceAt: getDateInputValue( asset?.nextServiceAt ),
   };
 }
 
@@ -82,6 +72,7 @@ export function AssetForm({
   onSave,
 }: AssetFormProps) {
   const {
+    control,      //Передаём управление полем в useWatch
     register,     //Подключаем поля к React Hook Form
     handleSubmit, //Проверяем форму перед вызовом submit
     setError,     //Показываем ошибки Zod рядом с полями
@@ -89,10 +80,17 @@ export function AssetForm({
       errors,
       isSubmitting,
     },
-  } = useForm<AssetFormValues>({
-    defaultValues:
-      getDefaultValues(asset),
+  } = useForm<AssetFormValues>({ defaultValues: getDefaultValues(asset)});
+
+  // Подписываемся только на дату покупки.
+  // Остальные поля формы из-за этого не отслеживаются.
+  const purchaseDate = useWatch({
+    control,
+    name: "purchaseDate",
   });
+
+  // Будущая дата покупки недопустима.
+  const today = toDateKey(new Date());
 
   //Получаем строки формы и преобразуем их общей Zod-схемой
   async function submit(
@@ -128,6 +126,51 @@ export function AssetForm({
         "Проверьте поля формы",
       );
 
+      return;
+    }
+
+    const purchaseError =
+      purchaseDateError(
+        result.data.purchaseDate,
+      );
+
+    if (purchaseError) {
+      // Показываем ошибку рядом с датой покупки.
+      setError(
+        "purchaseDate",
+        {
+          message: purchaseError,
+        },
+      );
+
+      toast.error(
+        "Проверьте дату покупки",
+      );
+
+      // Не отправляем неправильную дату в API.
+      return;
+    }
+
+    const dateError =
+      warrantyDateError(
+        result.data.purchaseDate,
+        result.data.warrantyUntil,
+      );
+
+    if (dateError) {
+      // Ошибка относится к полю окончания гарантии.
+      setError(
+        "warrantyUntil",
+        {
+          message: dateError,
+        },
+      );
+
+      toast.error(
+        "Проверьте даты имущества",
+      );
+
+      // Неправильные данные не отправляем в API.
       return;
     }
 
@@ -229,7 +272,9 @@ export function AssetForm({
         <Input
           id="purchaseDate"
           type="date"
+          max={today}
           {...register("purchaseDate")}
+          aria-invalid={Boolean(errors.purchaseDate)}
         />
 
         {errors.purchaseDate?.message && (
@@ -247,7 +292,9 @@ export function AssetForm({
         <Input
           id="warrantyUntil"
           type="date"
+          min={purchaseDate || undefined}
           {...register("warrantyUntil")}
+          aria-invalid={Boolean(errors.warrantyUntil)}
         />
 
         {errors.warrantyUntil?.message && (

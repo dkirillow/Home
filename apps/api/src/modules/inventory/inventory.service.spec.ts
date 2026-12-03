@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { CreateAssetInput } from '@home/shared';
 
@@ -10,6 +10,7 @@ import { InventoryService } from './inventory.service.js';
 //Подменяем методы Prisma и проверяем, какие запросы создаёт Service.
 describe('InventoryService', () => {
   const prisma = {
+    $transaction: vi.fn(),
     asset: {
       create: vi.fn(),
       findMany: vi.fn(),
@@ -44,6 +45,15 @@ describe('InventoryService', () => {
   beforeEach(async () => {
     //Перед каждым тестом очищаем историю вызовов mock-функций
     vi.clearAllMocks();
+
+        // Unit-тест выполняет callback транзакции с тем же mock Prisma.
+    prisma.$transaction.mockImplementation(
+      async (
+        callback: (
+          transaction: typeof prisma,
+        ) => Promise<unknown>,
+      ) => callback(prisma),
+    );
 
     //Создаём настоящий InventoryService, но подставляем mock Prisma
     const moduleRef = await Test.createTestingModule({
@@ -99,6 +109,54 @@ describe('InventoryService', () => {
     //В публичном ответе нет внутренних полей владения
     expect(result).not.toHaveProperty('householdId');
     expect(result).not.toHaveProperty('createdById');
+  });
+
+    it('create: отклоняет гарантию раньше даты покупки', async () => {
+    await expect(
+      service.create(
+        'home-1',
+        'user-1',
+        {
+          name: 'Холодильник',
+          purchaseDate: new Date(
+            '2026-12-03',
+          ),
+          warrantyUntil: new Date(
+            '2026-12-02',
+          ),
+        },
+      ),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Гарантия не может закончиться раньше даты покупки',
+      ),
+    );
+
+    // При ошибке дат запрос к базе вообще не выполняется.
+    expect(
+      prisma.asset.create,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('create: отклоняет будущую дату покупки', async () => {
+    await expect(
+      service.create(
+        'home-1',
+        'user-1',
+        {
+          name: 'Холодильник',
+          purchaseDate: new Date(
+            '2999-01-01',
+          ),
+        },
+      ),
+    ).rejects.toThrow(
+      'Дата покупки не может быть в будущем',
+    );
+
+    expect(
+      prisma.asset.create,
+    ).not.toHaveBeenCalled();
   });
 
   it('findAll: всегда фильтрует по дому, категории и поиску', async () => {
@@ -162,6 +220,10 @@ describe('InventoryService', () => {
   });
 
   it('update: изменяет предмет только внутри указанного дома', async () => {
+    prisma.asset.findFirst.mockResolvedValue(
+      asset,
+    );
+    
     prisma.asset.update.mockResolvedValue({
       ...asset,
       name: 'Холодильник LG',
@@ -185,6 +247,159 @@ describe('InventoryService', () => {
     );
   });
 
+  it('update: проверяет новую покупку вместе с сохранённой гарантией', async () => {
+    prisma.asset.findFirst.mockResolvedValue({
+      ...asset,
+      purchaseDate: new Date(
+        '2026-12-01',
+      ),
+      warrantyUntil: new Date(
+        '2026-12-05',
+      ),
+    });
+
+    await expect(
+      service.update(
+        'home-1',
+        'asset-1',
+        {
+          purchaseDate: new Date(
+            '2026-12-10',
+          ),
+        },
+      ),
+    ).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    expect(
+      prisma.asset.update,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('update: проверяет новую гарантию вместе с сохранённой покупкой', async () => {
+    prisma.asset.findFirst.mockResolvedValue({
+      ...asset,
+      purchaseDate: new Date(
+        '2026-12-05',
+      ),
+      warrantyUntil: new Date(
+        '2026-12-20',
+      ),
+    });
+
+    await expect(
+      service.update(
+        'home-1',
+        'asset-1',
+        {
+          warrantyUntil: new Date(
+            '2026-12-01',
+          ),
+        },
+      ),
+    ).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    expect(
+      prisma.asset.update,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('update: отклоняет новую дату покупки в будущем', async () => {
+    prisma.asset.findFirst.mockResolvedValue(
+      asset,
+    );
+
+    await expect(
+      service.update(
+        'home-1',
+        'asset-1',
+        {
+          purchaseDate: new Date(
+            '2999-01-01',
+          ),
+        },
+      ),
+    ).rejects.toThrow(
+      'Дата покупки не может быть в будущем',
+    );
+
+    expect(
+      prisma.asset.update,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('update: разрешает очистить дату гарантии через null', async () => {
+    prisma.asset.findFirst.mockResolvedValue({
+      ...asset,
+      purchaseDate: new Date(
+        '2026-12-05',
+      ),
+      warrantyUntil: new Date(
+        '2026-12-20',
+      ),
+    });
+
+    prisma.asset.update.mockResolvedValue({
+      ...asset,
+      purchaseDate: new Date(
+        '2026-12-05',
+      ),
+      warrantyUntil: null,
+    });
+
+    await service.update(
+      'home-1',
+      'asset-1',
+      {
+        warrantyUntil: null,
+      },
+    );
+
+    expect(
+      prisma.asset.update,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'asset-1',
+          householdId: 'home-1',
+        },
+        data: expect.objectContaining({
+          warrantyUntil: null,
+        }),
+      }),
+    );
+  });
+
+  it('update: преобразует конфликт транзакции в HTTP 409', async () => {
+    const conflict =
+      new Prisma.PrismaClientKnownRequestError(
+        'Transaction conflict',
+        {
+          code: 'P2034',
+          clientVersion: 'test',
+        },
+      );
+
+    prisma.$transaction.mockRejectedValue(
+      conflict,
+    );
+
+    await expect(
+      service.update(
+        'home-1',
+        'asset-1',
+        {
+          name: 'Новое название',
+        },
+      ),
+    ).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
   it('update и remove отсутствующего или чужого предмета возвращают 404', async () => {
     //P2025 — Prisma не нашла запись для update/delete
     const error = new Prisma.PrismaClientKnownRequestError(
@@ -197,7 +412,7 @@ describe('InventoryService', () => {
 
     prisma.asset.update.mockRejectedValue(error);
     prisma.asset.delete.mockRejectedValue(error);
-
+    prisma.asset.findFirst.mockResolvedValue(null);
     await expect(
       service.update(
         'home-1',

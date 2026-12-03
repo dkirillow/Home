@@ -8,9 +8,11 @@ import {
   createExpenseSchema,
   createTaskSchema,
   daysUntil,
+  purchaseDateError,
   toDateKey,
   updateAssetSchema,
   updateTaskSchema,
+  warrantyDateError,
 } from './index.js';
 
 // B3: массивы значений совпадают с enum в schema.prisma
@@ -114,4 +116,82 @@ describe('даты по Москве', () => {
     expect(daysUntil('2026-12-01T06:00:00Z', now)).toBe(0);
     expect(daysUntil('2026-11-30T12:00:00Z', now)).toBe(-1);
   });
+
+  it('гарантия не может закончиться раньше покупки', () => {
+  expect(
+    warrantyDateError(
+      '2026-12-03',
+      '2026-12-02',
+    ),
+  ).toBe(
+    'Гарантия не может закончиться раньше даты покупки',
+  );
+});
+
+it('разрешает равные даты покупки и окончания гарантии', () => {
+  expect(
+    warrantyDateError(
+      '2026-12-03',
+      '2026-12-03',
+    ),
+  ).toBeUndefined();
+});
+
+it('не требует обе необязательные даты', () => {
+  expect(
+    warrantyDateError(
+      '2026-12-03',
+      null,
+    ),
+  ).toBeUndefined();
+
+  expect(
+    warrantyDateError(
+      undefined,
+      '2026-12-03',
+    ),
+  ).toBeUndefined();
+});
+
+it('сравнивает календарные дни по Москве', () => {
+  expect(
+    warrantyDateError(
+      '2026-12-02T21:30:00Z',
+      '2026-12-03T18:00:00Z',
+    ),
+  ).toBeUndefined();
+});
+
+it('дата покупки не может быть в будущем', () => {
+  const now = new Date('2026-12-03T10:00:00Z');
+
+  expect(purchaseDateError('2026-12-04', now)).toBe(
+    'Дата покупки не может быть в будущем',
+  );
+});
+
+it('разрешает покупку сегодня и в прошлом', () => {
+  const now = new Date('2026-12-03T10:00:00Z');
+
+  expect(purchaseDateError('2026-12-03', now)).toBeUndefined();
+  expect(purchaseDateError('2025-01-01', now)).toBeUndefined();
+});
+
+it('не требует необязательную дату покупки', () => {
+  const now = new Date('2026-12-03T10:00:00Z');
+
+  expect(purchaseDateError(null, now)).toBeUndefined();
+  expect(purchaseDateError(undefined, now)).toBeUndefined();
+});
+
+it('проверяет покупку по календарному дню Москвы', () => {
+  // В Москве уже 4 декабря, хотя в UTC ещё 3 декабря.
+  const now = new Date('2026-12-03T21:30:00Z');
+
+  expect(purchaseDateError('2026-12-04', now)).toBeUndefined();
+  expect(purchaseDateError('2026-12-05', now)).toBe(
+    'Дата покупки не может быть в будущем',
+  );
+});
+
 });

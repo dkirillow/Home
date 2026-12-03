@@ -148,65 +148,59 @@ export function InventoryList({
       {/* На телефоне и планшете показываем карточки */}
       <div className="grid gap-3 sm:grid-cols-2 lg:hidden">
         {assets.map((asset) => (
-          <Link
+          <Card
             key={asset.id}
-            href={`/inventory/${asset.id}`}
-            className="block"
+            className="h-full gap-3 p-4"
           >
-            <Card className="h-full gap-3 p-4 transition-colors hover:bg-muted/50">
-              <div className="flex items-center gap-3">
-                <Box
-                  size={20}
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
+            <div className="flex items-center gap-3">
+              <Box
+                size={20}
+                strokeWidth={1.5}
+                aria-hidden
+              />
 
-                <div className="min-w-0 flex-1">
-                  <p className="break-words font-medium">
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`/inventory/${asset.id}`}
+                  className="break-words font-medium hover:underline"
+                >
                     {asset.name}
-                  </p>
+                </Link>
 
-                  <p className="text-sm text-muted-foreground">
-                    {
-                      ASSET_CATEGORY_LABELS[
-                        asset.category
-                      ]
-                    }
-                  </p>
-                </div>
-
-                <ChevronRight
-                  size={18}
-                  className="shrink-0"
-                  aria-hidden
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <WarrantyBadge
-                  asset={asset}
-                />
-
-                <span className="text-sm font-medium">
-                  {formatPrice(asset.price)}
-                </span>
-              </div>
-
-              {(asset.manufacturer ||
-                asset.model) && (
-                <p className="break-words text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {
-                    [
-                      asset.manufacturer,
-                      asset.model,
+                    ASSET_CATEGORY_LABELS[
+                      asset.category
                     ]
-                      .filter(Boolean)
-                      .join(" ")
                   }
                 </p>
-              )}
-            </Card>
-          </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <WarrantyBadge
+                asset={asset}
+              />
+
+              <span className="text-sm font-medium">
+                {formatPrice(asset.price)}
+              </span>
+            </div>
+
+            {(asset.manufacturer ||
+              asset.model) && (
+              <p className="break-words text-sm text-muted-foreground">
+                {
+                  [
+                    asset.manufacturer,
+                    asset.model,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                }
+              </p>
+            )}
+          </Card>
         ))}
       </div>
     </>
