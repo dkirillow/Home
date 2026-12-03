@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCreditSchema, creditSchedule } from './credit.js';
+import { createCreditSchema, creditSchedule, recurringSchedule } from './credit.js';
 
 describe('creditSchedule', () => {
   it('2 000 000 по 40 000 → 50 платежей по 40 000, каждый месяц того же числа', () => {
@@ -43,5 +43,15 @@ describe('createCreditSchema', () => {
 
   it('больше 600 платежей — ошибка', () => {
     expect(createCreditSchema.safeParse({ ...valid, monthlyAmount: '1000' }).success).toBe(false);
+  });
+});
+
+describe('recurringSchedule', () => {
+  it('подписка 990 ₽ на 3 месяца с 31 января: равные суммы, конец месяца', () => {
+    expect(recurringSchedule(990, 3, '2027-01-31')).toEqual([
+      { number: 1, dueDate: '2027-01-31', amount: 990 },
+      { number: 2, dueDate: '2027-02-28', amount: 990 },
+      { number: 3, dueDate: '2027-03-31', amount: 990 },
+    ]);
   });
 });
