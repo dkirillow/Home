@@ -20,3 +20,35 @@ export function toDateKey(date: Date | string): string {
 export function daysUntil(date: Date | string, now: Date = new Date()): number {
   return Math.round((Date.parse(toDateKey(date)) - Date.parse(toDateKey(now))) / DAY_MS);
 }
+
+// Проверяем связь между датой покупки и окончанием гарантии.
+// undefined и null означают, что одна из дат не заполнена — сравнивать нечего.
+export function warrantyDateError(
+  purchaseDate: Date | string | null | undefined,
+  warrantyUntil: Date | string | null | undefined,
+): string | undefined {
+  if ( !purchaseDate || !warrantyUntil) { return undefined}
+
+  // Сравниваем календарные дни по Москве, а не точное время.
+  if ( toDateKey(warrantyUntil) < toDateKey(purchaseDate) ) {return "Гарантия не может закончиться раньше даты покупки"}
+
+  return undefined;
+}
+
+// Дата покупки относится к истории имущества,
+// поэтому она не может быть позже сегодняшнего дня по Москве.
+export function purchaseDateError(
+  purchaseDate: Date | string | null | undefined,
+  now: Date = new Date(),
+): string | undefined {
+  // Дата покупки необязательна.
+  if (!purchaseDate) {
+    return undefined;
+  }
+
+  if (toDateKey(purchaseDate) > toDateKey(now)) {
+    return 'Дата покупки не может быть в будущем';
+  }
+
+  return undefined;
+}
