@@ -37,6 +37,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в deploy/.env}
       JWT_EXPIRES_IN: 7d
       WEB_ORIGIN: https://${DOMAIN:?задайте DOMAIN в deploy/.env}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:?задайте SMTP_USER в deploy/.env}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?задайте SMTP_PASSWORD в deploy/.env}
+      MAIL_FROM: ${MAIL_FROM:?задайте MAIL_FROM в deploy/.env}
       STORAGE_DIR: /data/uploads # файлы документов — в volume, иначе каждый деплой их стирал бы
       LLM_API_KEY: ${LLM_API_KEY:-} # ключ Polza для AI-чата; пусто — чат отвечает ошибкой, остальное работает
       LLM_BASE_URL: ${LLM_BASE_URL:-https://polza.ai/api/v1} # адрес OpenAI-совместимого API; меняется для туннеля или другого провайдера

@@ -7,7 +7,21 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL не задан'),
   JWT_SECRET: z.string().min(1, 'JWT_SECRET не задан'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  // Доверенный адрес frontend используется для ссылки восстановления пароля.
+  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+
+  // Gmail SMTP отправляет письма восстановления пароля.
+  SMTP_HOST: z.string().trim().min(1, 'SMTP_HOST не задан'),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  SMTP_USER: z.email('SMTP_USER должен быть email'),
+  SMTP_PASSWORD: z
+    .string()
+    .min(16, 'SMTP_PASSWORD не задан'),
+  MAIL_FROM: z.email('MAIL_FROM должен быть email'),
   STORAGE_DIR: z.string().min(1, "STORAGE_DIR не задан").default("./uploads"), //Папка физического хранения пользовательских документов
 LLM_PROVIDER: z.enum(['polza']).default('polza'),//Провайдер запросов к модели
 LLM_BASE_URL: z.url().default('https://polza.ai/api/v1'), //Адрес OpenAI-совместимого API Polza

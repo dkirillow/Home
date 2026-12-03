@@ -10,11 +10,15 @@ import {
 import { JwtService } from '@nestjs/jwt';                    //Проверяем подпись и срок JWT
 import { AUTH_COOKIE_NAME } from '@home/shared';             //Общее имя cookie
 import type { AuthRequest } from '../types/auth-request.js'; //Расширенный тип запроса
+import { PrismaService } from '../../prisma/prisma.service.js'; //Читаем актуальную версию сессии
 
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}             //Nest передаст сервис работы с JWT
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly prisma: PrismaService,
+  ) {} //Nest передаст проверку JWT и доступ к пользователю
   
 
   async canActivate(
@@ -35,6 +39,7 @@ export class JwtAuthGuard implements CanActivate {
     let payload: {
       sub?: unknown;
       scope?: unknown;
+      tokenVersion?: unknown;
     };
 
     try {
@@ -43,7 +48,13 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Недействительный токен');
     }
 
-    if (typeof payload.sub !== 'string' || !payload.sub) {
+    if (
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      typeof payload.tokenVersion !== 'number' ||
+      !Number.isInteger(payload.tokenVersion) ||
+      payload.tokenVersion < 0
+    ) {
       throw new UnauthorizedException('Недействительный токен');
     }
 
@@ -51,6 +62,20 @@ export class JwtAuthGuard implements CanActivate {
     //Любой другой scope не принимаем
     if (payload.scope !== undefined && payload.scope !== 'mcp') {
       throw new UnauthorizedException('Неподдерживаемый токен');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { tokenVersion: true },
+    });
+
+    if (
+      !user ||
+      user.tokenVersion !== payload.tokenVersion
+    ) {
+      throw new UnauthorizedException(
+        'Сессия недействительна',
+      );
     }
 
     //MCP-токен живёт в конфиге AI-клиента и приходит только заголовком.

@@ -1,11 +1,20 @@
 import { Module } from '@nestjs/common';                        //Декоратор Nest-модуля
 import { ConfigModule, ConfigService, } from '@nestjs/config';  //Доступ к конфигурации приложения. //Чтение переменных окружения
 import { JwtModule } from '@nestjs/jwt';                        //Настройка JwtService
+import { seconds, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'; //Лимит публичных запросов сброса
 import { AuthController } from './auth.controller.js';          //HTTP-маршруты Auth
 import { AuthService } from './auth.service.js';                //Бизнес-логика Auth
+import { MailService } from './mail.service.js';                //Отправка писем восстановления пароля
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js'; //Общая проверка JWT
 @Module({
   imports: [
+    ThrottlerModule.forRoot({
+      throttlers: [
+        { ttl: seconds(60), limit: 5 },
+      ],
+      errorMessage:
+        'Слишком много запросов. Попробуйте через минуту.',
+    }),
     JwtModule.registerAsync({                                   //Настраиваем JwtService через переменные окружения
       imports: [ConfigModule],                                  //Используем общую конфигурацию NestJS
       inject: [ConfigService],                                  //Передаём ConfigService в фабрику
@@ -15,7 +24,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js'; //Обща
       })})],
 
   controllers: [AuthController],    //Регистрируем четыре HTTP-маршрута
-  providers: [AuthService, JwtAuthGuard],         //Регистрируем бизнес-логику. Проверка JWT до вызова контроллера
+  providers: [AuthService, MailService, JwtAuthGuard, ThrottlerGuard], //Бизнес-логика, почта и Guards
   exports: [AuthService, JwtModule, JwtAuthGuard] //Разрешаем использовать сервис другим модулям.
        
 })
