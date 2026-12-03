@@ -57,6 +57,18 @@ describe('список инструментов', () => {
     const writers = tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name);
     expect(writers).toEqual(['create_household_task']);
   });
+
+  it('синонимы трат: клиент получает правила сервера, вопрос «потратили» ведёт в get_household_payments', async () => {
+    // instructions приходят клиенту при подключении — как системный промпт встроенного чата
+    const instructions = client.getInstructions() ?? '';
+    expect(instructions).toMatch(/потратили/);
+    expect(instructions).toMatch(/get_household_payments/);
+
+    const { tools } = await client.listTools();
+    const payments = tools.find((tool) => tool.name === 'get_household_payments');
+    expect(payments?.description).toMatch(/потратили/);
+    expect(payments?.description).toMatch(/заплатили/);
+  });
 });
 
 describe('get_household_overview', () => {
