@@ -28,7 +28,7 @@ export type UpcomingEventDto = z.infer<typeof upcomingEventSchema>;
 // GET …/dashboard — форма из раздела 6 методички.
 export const dashboardSchema = z.object({
   assets: z.object({ total: z.number().int(), warrantiesExpiringSoon: z.number().int() }),
-  finances: z.object({ monthTotal: z.number().int(), upcomingPayments: z.number().int() }),
+  finances: z.object({ paidThisMonth: z.number().int(), upcomingPayments: z.number().int() }), // оплачено за месяц по paidAt
   documents: z.object({ total: z.number().int() }),
   tasks: z.object({ active: z.number().int(), today: z.number().int() }),
   upcomingEvents: z.array(upcomingEventSchema),

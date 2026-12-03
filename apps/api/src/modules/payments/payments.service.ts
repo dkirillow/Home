@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CreatePaymentInput, PaymentsQuery, UpdatePaymentInput } from '@home/shared';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { toDateKey, type CreatePaymentInput, type PaymentSummaryDto, type PaymentsQuery, type UpdatePaymentInput } from '@home/shared';
 import { Prisma, type Expense, type Payment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { currentMonth, getMonthRange } from '../../common/dates/moscow-ranges.js';
+
+// Срок платежа — календарный день по Москве: «сегодня» можно, «вчера» уже нельзя
+function assertNotPast(dueDate: Date, now: Date = new Date()): void {
+  if (toDateKey(dueDate) < toDateKey(now)) {
+    throw new BadRequestException('Срок платежа не может быть в прошлом');
+  }
+}
 
 export type PayResult = { payment: Payment; expense: Expense };
 
@@ -13,9 +21,28 @@ export class PaymentsService {
 
   // POST …/payments — новый платёж всегда PENDING (default в schema.prisma)
   create(householdId: string, userId: string, input: CreatePaymentInput): Promise<Payment> {
+    assertNotPast(input.dueDate);
     return this.prisma.payment.create({
       data: { ...input, householdId, createdById: userId },
     });
+  }
+
+  // GET …/payments/summary?month=2026-12 — «Оплачено за месяц» и категории.
+  // Только PAID и по paidAt (день оплаты): платёж со сроком в ноябре, оплаченный 2 декабря, — это декабрь.
+  // Интервал [1-е число; 1-е следующего) — граница месяца не считается дважды.
+  async summary(householdId: string, month: string = currentMonth()): Promise<PaymentSummaryDto> {
+    const range = getMonthRange(month);
+    const groups = await this.prisma.payment.groupBy({
+      by: ['category'],
+      where: { householdId, status: 'PAID', paidAt: { gte: range.from, lt: range.to } },
+      _sum: { amount: true },
+    });
+
+    const byCategory = groups
+      .map((group) => ({ category: group.category, total: group._sum.amount ?? 0 }))
+      .sort((a, b) => b.total - a.total);
+
+    return { month, total: byCategory.reduce((sum, item) => sum + item.total, 0), byCategory };
   }
 
   // GET …/payments?status=PENDING — ближайшие сверху
@@ -37,8 +64,13 @@ export class PaymentsService {
   // получает те же название, сумму и категорию (сам расход править нельзя).
   // Расхода нет (PENDING или платёж отвязан) → updateMany обновит 0 строк, это не ошибка.
   // dueDate не переносим: дата расхода — день оплаты, а не срок.
+  // Срок проверяем, только если его действительно меняют: просроченный платёж
+  // можно переименовать или поправить сумму, не трогая старый срок.
   async update(householdId: string, id: string, input: UpdatePaymentInput): Promise<Payment> {
-    await this.findOne(householdId, id);
+    const current = await this.findOne(householdId, id);
+    if (input.dueDate && toDateKey(input.dueDate) !== toDateKey(current.dueDate)) {
+      assertNotPast(input.dueDate);
+    }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.payment.update({ where: { id }, data: input });
       await tx.expense.updateMany({

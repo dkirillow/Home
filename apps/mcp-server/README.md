@@ -13,12 +13,13 @@ Claude Desktop ──stdio──▶ mcp-server ──fetch + Bearer──▶ api
 | `get_household_overview` | `GET /dashboard` | нет |
 | `search_home_inventory` | `GET /assets?search&category` (+ фильтр гарантии) | нет |
 | `search_household_documents` | `GET /documents?search&type` (+ `/assets` для `assetName`) | нет |
-| `get_household_expenses` | `GET /expenses/summary` или `GET /expenses?from&to&category` | нет |
+| `get_household_payments` | `GET /payments/summary?month` (+ `GET /payments?status=PAID` для категории) | нет |
 | `get_upcoming_payments` | `GET /payments?status=PENDING` (+ окно N дней) | нет |
 | `get_household_tasks` | `GET /tasks?filter` | нет |
 | `create_household_task` | `POST /tasks` | **да** (`readOnlyHint: false`) |
 
-Названия, аргументы и форма ответов совпадают с режимом `AI_TOOLS_MODE=direct` в `apps/api/src/modules/ai`.
+Названия, аргументы и форма ответов совпадают с режимом `AI_TOOLS_MODE=direct` в `apps/api/src/modules/ai`
+(с 03.12 вместо `get_household_expenses` — `get_household_payments`: Home учитывает только платежи).
 Ошибка API не роняет инструмент: он возвращает `isError: true` и текст вида «Не удалось получить платежи: 401 …».
 
 ## Запуск локально (stdio)
