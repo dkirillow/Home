@@ -1,7 +1,7 @@
 "use client";
 
 //Тут находится форма создания и редактирования задачи
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createTaskSchema,      //Общие правила проверки: те же, что на backend
@@ -12,6 +12,7 @@ import {
 } from "@home/shared";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -46,6 +47,7 @@ const selectClass = "min-h-11 w-full rounded-xl border bg-background px-3";
 export function TaskForm({ task, onSave }: TaskFormProps) {
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -90,12 +92,18 @@ export function TaskForm({ task, onSave }: TaskFormProps) {
         <Label htmlFor="task-due">Срок</Label>
         {/* Новой задаче прошлые дни недоступны. У старой просроченной не мешаем: её срок можно оставить.
             Настоящую проверку делает backend (400) */}
-        <Input
-          id="task-due"
-          type="date"
-          min={task ? undefined : toDateKey(new Date())}
-          {...register("dueDate")}
-          aria-invalid={Boolean(errors.dueDate)}
+<Controller
+          name="dueDate"
+          control={control}
+          render={({ field }) => (
+            <DatePicker
+              id="task-due"
+              value={field.value}
+              onChange={field.onChange}
+              min={task ? undefined : toDateKey(new Date())}
+              invalid={Boolean(errors.dueDate)}
+            />
+          )}
         />
         {errors.dueDate?.message && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
       </div>

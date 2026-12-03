@@ -1,7 +1,7 @@
 "use client";
 
 //Тут находится форма нового платежа: что, сколько, до какого числа и на сколько месяцев вперёд
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createPaymentSchema,
@@ -13,6 +13,7 @@ import {
 } from "@home/shared";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -34,6 +35,7 @@ type PaymentFormProps = {
 export function PaymentForm({ onSave }: PaymentFormProps) {
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -94,13 +96,20 @@ export function PaymentForm({ onSave }: PaymentFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="payment-due">Оплатить до</Label>
-        {/* min — подсказка календарю: прошлые дни недоступны. Настоящую проверку делает backend (400) */}
-        <Input
-          id="payment-due"
-          type="date"
-          min={toDateKey(new Date())}
-          {...register("dueDate")}
-          aria-invalid={Boolean(errors.dueDate)}
+        {/* Свой календарь вместо системного; Controller связывает его с формой, как register — обычный input.
+            min — прошлые дни недоступны. Настоящую проверку делает backend (400) */}
+        <Controller
+          name="dueDate"
+          control={control}
+          render={({ field }) => (
+            <DatePicker
+              id="payment-due"
+              value={field.value}
+              onChange={field.onChange}
+              min={toDateKey(new Date())}
+              invalid={Boolean(errors.dueDate)}
+            />
+          )}
         />
         {errors.dueDate?.message && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
       </div>
