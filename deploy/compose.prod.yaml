@@ -48,6 +48,10 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://polza.ai/api/v1} # адрес OpenAI-совместимого API; меняется для туннеля или другого провайдера
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-4o-mini}
       AI_TOOLS_MODE: ${AI_TOOLS_MODE:-direct} # чат вызывает инструменты напрямую; MCP — для внешних AI-клиентов
+      # Push-напоминания: без ключей api стартует, просто push выключен (как LLM_API_KEY)
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     # Временный обход: из сети сервера (FI) Polza недоступна. С LLM_TUNNEL_HOST=polza.ai имя polza.ai
     # внутри контейнера указывает на сам сервер, где слушает SSH-туннель через другой компьютер
     # (deploy/README.md, «AI через туннель»). Без переменной запись фиктивная и ни на что не влияет
