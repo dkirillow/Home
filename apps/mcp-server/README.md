@@ -13,12 +13,13 @@ Claude Desktop ──stdio──▶ mcp-server ──fetch + Bearer──▶ api
 | `get_household_overview` | `GET /dashboard` | нет |
 | `search_home_inventory` | `GET /assets?search&category` (+ фильтр гарантии) | нет |
 | `search_household_documents` | `GET /documents?search&type` (+ `/assets` для `assetName`) | нет |
-| `get_household_expenses` | `GET /expenses/summary` или `GET /expenses?from&to&category` | нет |
+| `get_household_payments` | `GET /payments/summary?month` (+ `GET /payments?status=PAID` для категории) | нет |
 | `get_upcoming_payments` | `GET /payments?status=PENDING` (+ окно N дней) | нет |
 | `get_household_tasks` | `GET /tasks?filter` | нет |
 | `create_household_task` | `POST /tasks` | **да** (`readOnlyHint: false`) |
 
-Названия, аргументы и форма ответов совпадают с режимом `AI_TOOLS_MODE=direct` в `apps/api/src/modules/ai`.
+Названия, аргументы и форма ответов совпадают с режимом `AI_TOOLS_MODE=direct` в `apps/api/src/modules/ai`
+(с 03.12 вместо `get_household_expenses` — `get_household_payments`: Home учитывает только платежи).
 Ошибка API не роняет инструмент: он возвращает `isError: true` и текст вида «Не удалось получить платежи: 401 …».
 
 ## Запуск локально (stdio)
@@ -29,7 +30,7 @@ cp apps/mcp-server/.env.example apps/mcp-server/.env   # вписать HOME_API
 pnpm --filter mcp-server inspector                     # MCP Inspector в браузере
 ```
 
-Токен: войти на сайте → DevTools → Application → Cookies → значение `home_token` (живёт 7 дней).
+Токен: на сайте «Настройки» → «Свой AI-клиент (MCP)» → «Создать токен» (`POST /api/auth/mcp-token`, JWT со `scope: 'mcp'`, живёт 30 дней, принимается только в заголовке `Authorization`). Там же — готовый блок конфига для Claude Desktop с адресом API и ID дома.
 
 ## Claude Desktop
 
@@ -41,7 +42,7 @@ pnpm --filter mcp-server inspector                     # MCP Inspector в бра
   "args": ["/полный/путь/к/Home/apps/mcp-server/dist/stdio.js"],
   "env": {
     "HOME_API_URL": "http://localhost:3001/api",
-    "HOME_API_TOKEN": "JWT из cookie home_token"
+    "HOME_API_TOKEN": "MCP-токен из «Настроек»"
   }
 }
 ```

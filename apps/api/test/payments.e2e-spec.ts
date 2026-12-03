@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { toDateKey } from '@home/shared';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupApp } from '../src/setup-app.js';
@@ -124,5 +125,64 @@ describe('Payments API (e2e)', () => {
     await lev.patch(expenseUrl).send({ amount: 1 }).expect(409);
     await lev.delete(expenseUrl).expect(409);
     expect(await expensesOf(id)).toBe(1);
+  });
+
+  // Дни по Москве относительно сегодня: dayKey(-1) — вчера
+  const dayKey = (shift: number) => toDateKey(new Date(Date.now() + shift * 86_400_000));
+
+  it('срок в прошлом: POST → 400, сегодня → 201', async () => {
+    await lev.post(url(levHome)).send({ title: 'Вчерашний', amount: 100, dueDate: dayKey(-1) }).expect(400);
+    await lev.post(url(levHome)).send({ title: 'Сегодняшний', amount: 100, dueDate: dayKey(0) }).expect(201);
+  });
+
+  it('просроченный платёж можно править без смены срока, а перенести срок в прошлое нельзя', async () => {
+    // Просрочка возникает сама со временем — создаём её напрямую в БД
+    const overdue = await prisma.payment.create({
+      data: {
+        householdId: levHome,
+        createdById: (await prisma.user.findFirstOrThrow({ where: { email: emails[0]! } })).id,
+        title: 'Просроченный',
+        amount: 300,
+        dueDate: new Date(`${dayKey(-5)}T00:00:00Z`),
+      },
+    });
+
+    // Форма шлёт все поля, включая неизменённый старый срок — это не ошибка
+    await lev.patch(url(levHome, `/${overdue.id}`)).send({ title: 'Просроченный, переименован', dueDate: dayKey(-5) }).expect(200);
+    await lev.patch(url(levHome, `/${overdue.id}`)).send({ dueDate: dayKey(-2) }).expect(400);
+    await lev.patch(url(levHome, `/${overdue.id}`)).send({ dueDate: dayKey(2) }).expect(200);
+  });
+
+  it('summary: только PAID, месяц по дню оплаты, категории; чужой дом → 403', async () => {
+    const summary = async (month?: string) =>
+      (await lev.get(url(levHome, '/summary')).query(month ? { month } : {}).expect(200)).body as {
+        month: string;
+        total: number;
+        byCategory: { category: string; total: number }[];
+      };
+
+    const before = await summary();
+    expect(before.month).toBe(dayKey(0).slice(0, 7));
+
+    // Неоплаченный платёж в сумму не входит, оплаченный — входит в своей категории
+    await lev.post(url(levHome)).send({ title: 'Ещё не оплачен', amount: 777, dueDate: dayKey(1) }).expect(201);
+    const internet = await lev.post(url(levHome)).send({ title: 'Интернет', amount: 500, category: 'INTERNET', dueDate: dayKey(1) }).expect(201);
+    await lev.post(url(levHome, `/${internet.body.id}/pay`)).expect(200);
+
+    const after = await summary();
+    expect(after.total).toBe(before.total + 500);
+    expect(after.byCategory).toContainEqual({ category: 'INTERNET', total: 500 });
+
+    // Оплату «переносим» в прошлый месяц: из текущего уходит, в прошлом появляется
+    const lastMonthDay = new Date(`${dayKey(0).slice(0, 7)}-01T12:00:00Z`);
+    lastMonthDay.setUTCDate(0); // последний день прошлого месяца
+    await prisma.payment.update({ where: { id: internet.body.id }, data: { paidAt: lastMonthDay } });
+
+    expect((await summary()).total).toBe(before.total);
+    const previous = await summary(toDateKey(lastMonthDay).slice(0, 7));
+    expect(previous.byCategory).toContainEqual({ category: 'INTERNET', total: 500 });
+
+    await lev.get(url(levHome, '/summary')).query({ month: '2026-13' }).expect(400);
+    await lev.get(url(strangerHome, '/summary')).expect(403);
   });
 });

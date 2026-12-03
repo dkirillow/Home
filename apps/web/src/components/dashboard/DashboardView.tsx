@@ -68,8 +68,8 @@ function DashboardContent({ householdId }: { householdId: string }) {
           href="/finances"
           title="Финансы"
           icon={Wallet}
-          value={formatRub(finances.monthTotal)}
-          caption="расходы за месяц"
+          value={formatRub(finances.paidThisMonth)}
+          caption="оплачено за месяц"
           secondary={`Платежей к оплате: ${finances.upcomingPayments}`}
         />
         <SummaryCard

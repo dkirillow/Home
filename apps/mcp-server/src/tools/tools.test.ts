@@ -47,8 +47,8 @@ describe('список инструментов', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'create_household_task',
-      'get_household_expenses',
       'get_household_overview',
+      'get_household_payments',
       'get_household_tasks',
       'get_upcoming_payments',
       'search_home_inventory',
@@ -124,42 +124,32 @@ describe('search_household_documents', () => {
   });
 });
 
-describe('get_household_expenses', () => {
-  const month = toDateKey(new Date()).slice(0, 7);
-
-  it('без аргументов → сводка текущего месяца', async () => {
-    api.get.mockResolvedValue({ total: 5240, byCategory: [], averageLast3Months: 0 });
-    const result = await call('get_household_expenses');
-    expect(api.get).toHaveBeenCalledWith(`${BASE}/expenses/summary`, { month });
-    expect(result.data).toMatchObject({ month, summary: { total: 5240 } });
+describe('get_household_payments', () => {
+  it('без аргументов → summary текущего месяца из API', async () => {
+    api.get.mockResolvedValue({ month: '2026-12', total: 1490, byCategory: [{ category: 'INTERNET', total: 990 }] });
+    const result = await call('get_household_payments');
+    expect(api.get).toHaveBeenCalledWith(`${BASE}/payments/summary`, { month: undefined });
+    expect(result.data).toMatchObject({ month: '2026-12', total: 1490 });
   });
 
-  it('период → список и итог по всем расходам', async () => {
-    api.get.mockResolvedValue([
-      { title: 'Продукты', amount: 4250, category: 'GROCERIES', date: '2026-11-03T00:00:00.000Z', comment: 'x' },
-      { title: 'Свет', amount: 990, category: 'UTILITIES', date: '2026-11-10T00:00:00.000Z' },
-    ]);
-    const result = await call('get_household_expenses', { from: '2026-11-01', to: '2026-11-30' });
-    expect(api.get).toHaveBeenCalledWith(`${BASE}/expenses`, {
-      from: '2026-11-01',
-      to: '2026-11-30',
-      category: undefined,
-    });
-    expect(result.data).toMatchObject({ totalRub: 5240, total: 2 });
-    expect(result.data.items[0]).not.toHaveProperty('comment');
+  it('с категорией → итог категории и оплаты только этого месяца и категории', async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path.endsWith('/summary')
+        ? { month: '2026-11', total: 1490, byCategory: [{ category: 'INTERNET', total: 990 }] }
+        : [
+            { title: 'Интернет', amount: 990, category: 'INTERNET', paidAt: '2026-11-05T10:00:00.000Z' },
+            { title: 'Интернет', amount: 990, category: 'INTERNET', paidAt: '2026-10-05T10:00:00.000Z' },
+            { title: 'Свет', amount: 500, category: 'UTILITIES', paidAt: '2026-11-07T10:00:00.000Z' },
+          ],
+    );
+    const result = await call('get_household_payments', { month: '2026-11', category: 'INTERNET' });
+    expect(api.get).toHaveBeenCalledWith(`${BASE}/payments/summary`, { month: '2026-11' });
+    expect(api.get).toHaveBeenCalledWith(`${BASE}/payments`, { status: 'PAID' });
+    expect(result.data).toMatchObject({ month: '2026-11', category: 'INTERNET', totalRub: 990, total: 1 });
   });
 
-  it('только категория → весь текущий месяц', async () => {
-    api.get.mockResolvedValue([]);
-    await call('get_household_expenses', { category: 'GROCERIES' });
-    const [, query] = api.get.mock.calls[0]!;
-    expect(query.from).toBe(`${month}-01`);
-    expect(query.to.slice(0, 7)).toBe(month);
-    expect(query.category).toBe('GROCERIES');
-  });
-
-  it('начало позже конца → isError без запроса в API', async () => {
-    const result = await call('get_household_expenses', { from: '2026-12-10', to: '2026-12-01' });
+  it('месяц не в формате ГГГГ-ММ отклоняет схема, до API не доходит', async () => {
+    const result = await call('get_household_payments', { month: '2026-13' });
     expect(result.isError).toBe(true);
     expect(api.get).not.toHaveBeenCalled();
   });

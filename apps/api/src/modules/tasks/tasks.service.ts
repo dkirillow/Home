@@ -1,8 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateTaskInput, TaskFilter, TaskStatsDto, TasksQuery, UpdateTaskInput } from '@home/shared';
+import { toDateKey, type CreateTaskInput, type TaskFilter, type TaskStatsDto, type TasksQuery, type UpdateTaskInput } from '@home/shared';
 import type { Prisma, Task } from '../../generated/prisma/client.js';
 import { getDayRange, getWeekRange } from '../../common/dates/moscow-ranges.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+
+// Нельзя поставить задачу задним числом: срок — календарный день по Москве, «сегодня» можно
+function assertNotPast(dueDate: Date | string | null | undefined, now: Date): void {
+  if (dueDate && toDateKey(dueDate) < toDateKey(now)) {
+    throw new BadRequestException('Срок задачи не может быть в прошлом');
+  }
+}
 
 // Домашние дела: «заменить фильтр», «оплатить интернет».
 // Выполнение = PATCH { status: 'DONE' }; completedAt ставит сервер, не клиент.
@@ -12,7 +19,8 @@ export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
   // POST …/tasks
-  async create(householdId: string, userId: string, input: CreateTaskInput): Promise<Task> {
+  async create(householdId: string, userId: string, input: CreateTaskInput, now: Date = new Date()): Promise<Task> {
+    assertNotPast(input.dueDate, now);
     await this.assertRefsInHousehold(householdId, input);
     return this.prisma.task.create({
       data: { ...input, householdId, createdById: userId },
@@ -57,6 +65,11 @@ export class TasksService {
   // PATCH …/tasks/:id
   async update(householdId: string, id: string, input: UpdateTaskInput, now: Date = new Date()): Promise<Task> {
     const task = await this.findOne(householdId, id);
+    // Срок проверяем, только если его меняют: просроченную задачу можно выполнить или переименовать,
+    // а форма присылает старый срок вместе с остальными полями
+    const oldDay = task.dueDate ? toDateKey(task.dueDate) : null;
+    const newDay = input.dueDate ? toDateKey(input.dueDate) : null;
+    if (input.dueDate !== undefined && newDay !== oldDay) assertNotPast(input.dueDate, now);
     await this.assertRefsInHousehold(householdId, input);
     return this.prisma.task.update({
       where: { id },

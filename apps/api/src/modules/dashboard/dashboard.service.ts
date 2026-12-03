@@ -49,8 +49,9 @@ export class DashboardService {
       this.prisma.asset.count({
         where: { householdId, warrantyUntil: { gte: warrantyWindow.from, lt: warrantyWindow.to } },
       }),
-      this.prisma.expense.aggregate({
-        where: { householdId, date: { gte: month.from, lt: month.to } },
+      // «Оплачено за месяц» — то же правило, что у GET …/payments/summary: PAID по дню оплаты
+      this.prisma.payment.aggregate({
+        where: { householdId, status: 'PAID', paidAt: { gte: month.from, lt: month.to } },
         _sum: { amount: true },
       }),
       this.prisma.payment.count({ where: { householdId, status: 'PENDING' } }),
@@ -81,7 +82,7 @@ export class DashboardService {
 
     return {
       assets: { total: assetsTotal, warrantiesExpiringSoon },
-      finances: { monthTotal: monthSum._sum.amount ?? 0, upcomingPayments },
+      finances: { paidThisMonth: monthSum._sum.amount ?? 0, upcomingPayments },
       documents: { total: documentsTotal },
       tasks: { active: tasksActive, today: tasksToday },
       upcomingEvents: nearestEvents([

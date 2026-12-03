@@ -47,12 +47,21 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Недействительный токен');
     }
 
-    //Обычная веб-сессия пока не должна содержать специальный scope
-    if (payload.scope !== undefined) {
+    //Веб-сессия — JWT без scope. MCP-токен — scope 'mcp' (выдаётся в «Настройках», методичка раздел 5).
+    //Любой другой scope не принимаем
+    if (payload.scope !== undefined && payload.scope !== 'mcp') {
       throw new UnauthorizedException('Неподдерживаемый токен');
     }
 
-    request.user = {id: payload.sub};                                             //Сохраняем ID только после успешной проверки JWT
+    //MCP-токен живёт в конфиге AI-клиента и приходит только заголовком.
+    //Из cookie его не берём: браузер не должен ходить на сайт с 30-дневным токеном
+    if (payload.scope === 'mcp' && authorization === undefined) {
+      throw new UnauthorizedException('Недействительный токен');
+    }
+
+    request.user = payload.scope === 'mcp'
+      ? {id: payload.sub, scope: 'mcp'}                                           //Запрос от AI-клиента через MCP
+      : {id: payload.sub};                                                        //Сохраняем ID только после успешной проверки JWT
 
     return true;                                                                  //Разрешаем выполнение контроллера
   }

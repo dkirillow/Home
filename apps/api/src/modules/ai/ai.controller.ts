@@ -13,6 +13,7 @@ import {
 } from '@nestjs/swagger';
 
 import type { Response } from 'express';
+import { pipeUIMessageStreamToResponse } from 'ai';
 import { HouseholdId } from '../../common/decorators/household-id.decorator.js';
 import { HouseholdMemberGuard } from '../../common/guards/household-member.guard.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
@@ -67,8 +68,21 @@ export class AiController {
       abort.signal,
     );
 
-    //Ожидаем передачу потока в формате UI Message Stream для useChat
-    await result.pipeUIMessageStreamToResponse(
+    if (result.kind === 'local') {
+      await pipeUIMessageStreamToResponse({
+        response,
+        stream: result.stream,
+        headers: {
+          'Cache-Control':
+            'no-cache, no-store',
+        },
+      });
+
+      return;
+    }
+
+    //Ожидаем передачу потока модели в формате UI Message Stream для useChat
+    await result.result.pipeUIMessageStreamToResponse(
       response,
       {
         headers: {

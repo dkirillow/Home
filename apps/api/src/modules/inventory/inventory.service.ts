@@ -1,11 +1,15 @@
 //Тут находится бизнес-логика имущества конкретного дома
 import {
+  BadRequestException, // HTTP 400 для неправильной связи дат
+  ConflictException, // HTTP 409 при параллельном изменении предмета
   Injectable,        //Разрешаем Nest создавать Service
   NotFoundException, //HTTP-ошибка 404
 } from "@nestjs/common";
 
 import {
   getWarrantyStatus,     //Вычисляем статус гарантии
+  purchaseDateError, //Запрещает будущую дату покупки
+  warrantyDateError, // Проверяет, что гарантия не раньше покупки
   type AssetsQuery,      //Фильтры списка
   type CreateAssetInput, //Проверенные данные создания
   type UpdateAssetInput, //Проверенные данные изменения
@@ -172,6 +176,25 @@ export class InventoryService {
     userId: string,          //Автор из JwtAuthGuard
     input: CreateAssetInput, //Тело уже проверено общей Zod-схемой
   ) {
+    const purchaseError = purchaseDateError(
+      input.purchaseDate,
+    );
+
+    if (purchaseError) {
+      throw new BadRequestException(
+        purchaseError,
+      );
+    }
+
+    // Проверяем связанность дат до обращения к базе.
+    // Даже запрос в обход браузерной формы не сможет сохранить неправильные данные.
+    const dateError = warrantyDateError(
+      input.purchaseDate,
+      input.warrantyUntil,
+    );
+
+    if (dateError) { throw new BadRequestException( dateError);
+    }
     const asset = await this.prisma.asset.create({
       data: {
         //Разрешённые клиентские поля перечисляем явно
@@ -219,19 +242,95 @@ export class InventoryService {
       nextServiceAt: input.nextServiceAt,     //null → очистить дату
     };
 
-    try {
-      const asset = await this.prisma.asset.update({
-        //Изменяем запись только внутри проверенного дома
-        where: {
-          id,
-          householdId,
+       try {
+      const asset = await this.prisma.$transaction(
+        async (transaction) => {
+          // Читаем предмет только внутри проверенного дома.
+          const current =
+            await transaction.asset.findFirst({
+              where: {
+                id,
+                householdId,
+              },
+            });
+
+          if (!current) {
+            // Одинаковый ответ для чужого и отсутствующего предмета.
+            throw new NotFoundException(
+              "Предмет не найден",
+            );
+          }
+
+          // Проверяем будущее только тогда, когда PATCH меняет покупку.
+          // Старые данные не блокируют изменение названия или других полей.
+          if (
+            input.purchaseDate !==
+            undefined
+          ) {
+            const purchaseError =
+              purchaseDateError(
+                input.purchaseDate,
+              );
+
+            if (purchaseError) {
+              throw new BadRequestException(
+                purchaseError,
+              );
+            }
+          }
+
+          // undefined означает «поле не передали» — используем значение из БД.
+          // null означает «пользователь очистил поле».
+          const purchaseDate =
+            input.purchaseDate === undefined
+              ? current.purchaseDate
+              : input.purchaseDate;
+
+          const warrantyUntil =
+            input.warrantyUntil === undefined
+              ? current.warrantyUntil
+              : input.warrantyUntil;
+
+          const dateError =
+            warrantyDateError(
+              purchaseDate,
+              warrantyUntil,
+            );
+
+          if (dateError) {
+            throw new BadRequestException(
+              dateError,
+            );
+          }
+
+          return transaction.asset.update({
+            where: {
+              id,
+              householdId,
+            },
+            data,
+          });
         },
-        data,
-      });
+        {
+          // Параллельные PATCH не должны обойти проверку итоговых дат.
+          isolationLevel:
+            Prisma.TransactionIsolationLevel
+              .Serializable,
+        },
+      );
 
       return toAssetDto(asset);
     } catch (error) {
-      //Превращаем только «запись не найдена» в понятный HTTP 404
+      if (
+        error instanceof
+          Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2034"
+      ) {
+        throw new ConflictException(
+          "Предмет изменился. Обновите страницу и повторите попытку",
+        );
+      }
+
       this.handleNotFound(error);
     }
   }

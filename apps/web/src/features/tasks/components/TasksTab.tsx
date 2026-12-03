@@ -2,7 +2,7 @@
 
 //Тут находится вкладка «Задачи»: счётчики, фильтры, список и формы
 import { useState } from "react";
-import { CalendarCheck, CheckCheck, ListChecks } from "lucide-react";
+import { CalendarCheck, ListChecks } from "lucide-react";
 import { toast } from "sonner";
 import { TASK_FILTERS, TASK_FILTER_LABELS, type TaskFilter } from "@home/shared";
 
@@ -101,10 +101,10 @@ export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen
           </Button>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
+        //«Выполнено за неделю» убрали по решению команды 02.12; API поле пока отдаёт
+        <div className="grid grid-cols-2 gap-3">
           <StatCard label="Активные" value={statsQuery.data.active} icon={ListChecks} />
           <StatCard label="На сегодня" value={statsQuery.data.today} icon={CalendarCheck} />
-          <StatCard label="Выполнено за неделю" value={statsQuery.data.doneThisWeek} icon={CheckCheck} />
         </div>
       )}
 
@@ -133,6 +133,7 @@ export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen
           togglingId={togglingId}
           onToggle={(task) => void toggleTask(task)}
           onSelect={setEditingTask}
+          onRemove={setRemovingTask}
         />
       ) : (
         <EmptyState

@@ -6,6 +6,7 @@ import {
   useRef, //DOM-элементы и защита от повторной отправки
   useState, //Текст вопроса и транспорт текущего дома
   type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
 
@@ -34,6 +35,10 @@ const suggestions = [
   "Сколько потратили в этом месяце?",
   "Какие задачи на сегодня?",
 ];
+
+// Открытие и закрытие используют одинаковую скорость,
+// чтобы движение воспринималось как одна обратимая анимация.
+const CHAT_ANIMATION_MS = 300;
 
 export function AIChat({
   householdId,
@@ -145,7 +150,7 @@ export function AIChat({
 
     //Открытие вытягивает окно из FAB, закрытие проигрывает этапы обратно
     const animation = panel.animate(sequence, {
-      duration: open ? 350 : 280,
+      duration: CHAT_ANIMATION_MS,
       //Ускорение уже рассчитано в кадрах; повторное easing создало бы рывок
       easing: "linear",
       fill: "both",
@@ -166,7 +171,11 @@ export function AIChat({
     backdrop.style.display = "block";
     const backdropAnimation = backdrop.animate(
       [{ opacity: backdropOpacity }, { opacity: open ? 1 : 0 }],
-      { duration: open ? 180 : 280, easing: "ease-out", fill: "both" },
+      {
+        duration: CHAT_ANIMATION_MS,
+        easing: "ease-out",
+        fill: "both",
+      },
     );
     backdropAnimation.onfinish = () => {
       backdrop.style.opacity = open ? "1" : "0";
@@ -259,6 +268,24 @@ export function AIChat({
     void sendQuestion(text);
   }
 
+  function handleInputKeyDown(
+    event: ReactKeyboardEvent<HTMLTextAreaElement>,
+  ) {
+    //Shift+Enter оставляем для переноса строки.
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+
+    //Не вставляем перенос строки при обычном Enter.
+    event.preventDefault();
+
+    void sendQuestion(text);
+  }
+
   return (
     <>
       {/* На телефоне размываем фон; клик по подложке закрывает панель */}
@@ -280,7 +307,7 @@ export function AIChat({
         aria-hidden={!open}
         inert={!open}
         aria-label="Home AI"
-        className={`fixed inset-x-0 bottom-0 z-50 h-[85dvh] flex-col overflow-hidden rounded-2xl bg-background
+        className={`fixed inset-x-0 bottom-0 z-50 h-[85dvh] flex-col overflow-hidden rounded-t-2xl bg-background
         sm:inset-auto sm:right-6 sm:bottom-24
         sm:h-[min(600px,calc(100dvh-120px))]
         sm:w-[400px] sm:rounded-2xl sm:border sm:shadow-xl
@@ -360,6 +387,7 @@ export function AIChat({
             maxLength={2000}
             value={text}
             onChange={(event) => setText(event.target.value)}
+            onKeyDown={handleInputKeyDown}
             className="min-w-0 flex-1 resize-none rounded-xl border bg-background p-2 text-sm"
           />
 

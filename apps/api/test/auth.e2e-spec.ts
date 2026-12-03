@@ -167,6 +167,59 @@ describe('Auth API (e2e)', () => {
     });
   });
 
+  describe('MCP-токен', () => {
+    let mcpToken = '';
+
+    it('POST /api/auth/mcp-token из веб-сессии → 201, токен на 30 дней', async () => {
+      const response = await agent
+        .post('/api/auth/mcp-token')
+        .expect(201);
+
+      mcpToken = response.body.token;
+      expect(typeof mcpToken).toBe('string');
+
+      //Срок — 30 дней от текущего момента (допуск минута на медленный тест)
+      const days = (new Date(response.body.expiresAt).getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(29.99);
+      expect(days).toBeLessThanOrEqual(30);
+    });
+
+    it('без авторизации → 401', async () => {
+      await request(app.getHttpServer())
+        .post('/api/auth/mcp-token')
+        .expect(401);
+    });
+
+    it('MCP-токен в Authorization открывает API и дом пользователя', async () => {
+      const me = await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${mcpToken}`)
+        .expect(200);
+
+      expect(me.body.user.email).toBe(email);
+
+      //Маршрут дома: тот же HouseholdMemberGuard, что и у сайта
+      await request(app.getHttpServer())
+        .get(`/api/households/${me.body.households[0].id}/dashboard`)
+        .set('Authorization', `Bearer ${mcpToken}`)
+        .expect(200);
+    });
+
+    it('MCP-токен в cookie → 401', async () => {
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Cookie', `home_token=${mcpToken}`)
+        .expect(401);
+    });
+
+    it('MCP-токеном нельзя выпустить новый MCP-токен → 403', async () => {
+      await request(app.getHttpServer())
+        .post('/api/auth/mcp-token')
+        .set('Authorization', `Bearer ${mcpToken}`)
+        .expect(403);
+    });
+  });
+
   it('POST /api/auth/logout → 204', async () => {
     await agent
       .post('/api/auth/logout')

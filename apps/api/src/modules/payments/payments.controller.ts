@@ -2,9 +2,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Use
 import { ApiTags } from '@nestjs/swagger';
 import {
   createPaymentSchema,
+  paymentSummaryQuerySchema,
   paymentsQuerySchema,
   updatePaymentSchema,
   type CreatePaymentInput,
+  type PaymentSummaryDto,
+  type PaymentSummaryQuery,
   type PaymentsQuery,
   type UpdatePaymentInput,
 } from '@home/shared';
@@ -30,6 +33,16 @@ export class PaymentsController {
     @Query({ schema: paymentsQuerySchema }) query: PaymentsQuery,
   ): Promise<Payment[]> {
     return this.paymentsService.findAll(householdId, query);
+  }
+
+  // GET …/payments/summary?month=2026-12 — оплачено за месяц и по категориям.
+  // Объявлен до роутов с :id, чтобы 'summary' не приняли за id.
+  @Get('summary')
+  summary(
+    @HouseholdId() householdId: string,
+    @Query({ schema: paymentSummaryQuerySchema }) query: PaymentSummaryQuery,
+  ): Promise<PaymentSummaryDto> {
+    return this.paymentsService.summary(householdId, query.month);
   }
 
   // POST …/payments → 201
