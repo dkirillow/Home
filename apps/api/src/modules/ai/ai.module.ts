@@ -4,7 +4,6 @@ import { ConfigModule } from '@nestjs/config';
 import { AccessModule } from '../../common/access.module.js';
 import { DashboardModule } from '../dashboard/dashboard.module.js';
 import { DocumentsModule } from '../documents/documents.module.js';
-import { ExpensesModule } from '../expenses/expenses.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
@@ -27,7 +26,6 @@ import type { AuthRequest } from '../../common/types/auth-request.js';
     InventoryModule,
     DocumentsModule,
     DashboardModule,
-    ExpensesModule,
     PaymentsModule,
     TasksModule,
     ThrottlerModule.forRoot({

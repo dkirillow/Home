@@ -5,7 +5,6 @@ import {
   assetCategorySchema, //Общие категории имущества
   documentTypeSchema,  //Общие типы документов
   expenseCategorySchema, //Допустимые категории расходов
-  expensesQuerySchema,  //Преобразует даты перед вызовом сервиса
   taskFilterSchema,     //Общие фильтры задач
 } from '@home/shared';
 
@@ -150,106 +149,79 @@ export function createDirectTools(data: AiDataService, householdId: string) { //
         }),
     }),
   
-    //4. Получаем расходы за период, включая общий итог и список по категориям.
-      get_household_expenses: tool({
+    //4. Получаем оплаченные платежи за месяц.
+    //Бытовые вопросы о расходах и тратах тоже направляются сюда.
+    get_household_payments: tool({
       description:
-        'Получить расходы за период. from и to — календарные даты YYYY-MM-DD по Москве, обе включительно. Без дат используется текущий месяц.',
+        'Получить сумму оплаченных платежей за месяц и категории. Используй также для вопросов «сколько потратили», «какие были траты» и «сколько заплатили». Считаются только платежи со статусом PAID по дню оплаты.',
 
       inputSchema: z
         .object({
-          from: z.iso.date().optional(),
-          to: z.iso.date().optional(),
+          month: z
+            .string()
+            .regex(
+              /^\d{4}-(0[1-9]|1[0-2])$/,
+              'Месяц должен быть в формате YYYY-MM',
+            )
+            .optional(),
           category:
             expenseCategorySchema.optional(),
         })
         .strict(),
 
-      execute: (input) =>
+      execute: ({ month, category }) =>
         safely(async () => {
-          const month =
+          const selectedMonth =
+            month ??
             moscowDate().slice(0, 7);
 
-          //Для общего итога месяца используем готовый агрегат сервиса
-          if (
-            !input.from &&
-            !input.to &&
-            !input.category
-          ) {
-            return {
-              month,
-              summary:
-                await data.expenseSummary(
-                  householdId,
-                  month,
-                ),
-            };
-          }
-
-          let from = input.from;
-          let to = input.to;
-
-          //Если выбрана только категория, ограничиваем её текущим месяцем
-          if (!from && !to) {
-            from = `${month}-01`;
-
-            const nextMonth =
-              new Date(
-                `${from}T00:00:00Z`,
-              );
-
-            nextMonth.setUTCMonth(
-              nextMonth.getUTCMonth() + 1,
-            );
-
-            //Последний день текущего месяца
-            to = addDays(
-              nextMonth
-                .toISOString()
-                .slice(0, 10),
-              -1,
-            );
-          }
-
-          //Строки YYYY-MM-DD можно сравнивать в календарном порядке
-          if (from && to && from > to) {
-            return {
-              error:
-                'Начало периода позже окончания',
-            };
-          }
-
-          //Сервис ожидает Date: преобразуем вход общей схемой
-          const query =
-            expensesQuerySchema.parse({
-              from,
-              to,
-              category: input.category,
-            });
-
-          const rows =
-            await data.expenseList(
+          //Точный итог считает PaymentsService по полному набору данных.
+          const summary =
+            await data.paymentSummary(
               householdId,
-              query,
+              selectedMonth,
             );
 
-          //Считаем по полному набору, до ограничения списка
-          const totalRub = rows.reduce(
-            (sum, expense) =>
-              sum + expense.amount,
-            0,
+          //Без категории достаточно готовой серверной сводки.
+          if (!category) {
+            return summary;
+          }
+
+          //Список нужен только для расшифровки выбранной категории.
+          const payments =
+            await data.paidPaymentList(
+              householdId,
+            );
+
+          const rows = payments.filter(
+            (payment) =>
+              payment.category === category &&
+              payment.paidAt !== null &&
+              moscowDate(
+                new Date(payment.paidAt),
+              ).slice(0, 7) === selectedMonth,
           );
 
+          const categorySummary =
+            summary.byCategory.find(
+              (item) =>
+                item.category === category,
+            );
+
           return {
-            from: from ?? null,
-            to: to ?? null,
-            totalRub,
+            month: selectedMonth,
+            category,
+
+            //Итог берём из серверного агрегата,
+            //а не складываем ограниченный список.
+            totalRub:
+              categorySummary?.total ?? 0,
 
             ...compact(
-              rows.map((expense) => ({
-                title: expense.title,
-                amount: expense.amount,
-                category: expense.category,
-                date: expense.date,
+              rows.map((payment) => ({
+                title: payment.title,
+                amount: payment.amount,
+                paidAt: payment.paidAt,
               })),
             ),
           };

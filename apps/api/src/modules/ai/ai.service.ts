@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config'; //Проверенные нас�
 import { createOpenAI } from '@ai-sdk/openai'; //OpenAI-совместимый клиент для Polza
 
 import {
+  createUIMessageStream, //Локальный ответ без вызова LLM
   streamText,        //Генерация потокового ответа
   stepCountIs,       //Ограничение цикла вызовов инструментов
   type ModelMessage, //Формат сообщений для модели
@@ -17,6 +18,7 @@ import {
 import { z } from 'zod';
 import { AiDataService } from './ai-data.service.js';
 import { buildSystemPrompt } from './ai.prompt.js';
+import { isHomeScopeQuestion } from './ai-scope.js';
 import { createDirectTools } from './ai.tools.js';
 import { moscowDate } from './ai-tool-utils.js';
 
@@ -109,6 +111,55 @@ export class AiService {
       );
     }
 
+    if (question.length > 2000) {
+      throw new BadRequestException(
+        'Вопрос не должен быть длиннее 2000 символов',
+      );
+    }
+
+    const recentText = messages
+      .slice(0, -1)
+      .map((message) =>
+        typeof message.content === 'string'
+          ? message.content
+          : '',
+      );
+
+    //Очевидный оффтоп отсекаем до чтения конфигурации Polza
+    //и возвращаем совместимый с useChat локальный поток.
+    if (
+      !isHomeScopeQuestion(
+        question,
+        recentText,
+      )
+    ) {
+      const stream = createUIMessageStream({
+        execute: ({ writer }) => {
+          const id = 'home-scope';
+
+          writer.write({
+            type: 'text-start',
+            id,
+          });
+          writer.write({
+            type: 'text-delta',
+            id,
+            delta:
+              'Я помогаю только с домашними делами: имуществом, документами, платежами, задачами и покупками.',
+          });
+          writer.write({
+            type: 'text-end',
+            id,
+          });
+        },
+      });
+
+      return {
+        kind: 'local' as const,
+        stream,
+      };
+    }
+
     const mode =
       this.config.getOrThrow<string>(
         'AI_TOOLS_MODE',
@@ -146,7 +197,9 @@ export class AiService {
       baseURL,
     });
 
-    return streamText({
+    return {
+      kind: 'model' as const,
+      result: streamText({
       //Явно выбираем Chat Completions для Polza
       model: provider.chat(modelId),
 
@@ -166,10 +219,12 @@ export class AiService {
       //Ограничиваем число шагов модель → инструменты → модель
       stopWhen: stepCountIs(5),
 
-      maxOutputTokens: 1200,
+      //Home отвечает кратко; ограничение уменьшает стоимость случайных ответов.
+      maxOutputTokens: 800,
 
       //Прерываем генерацию при отключении клиента
-      abortSignal,
-    });
+        abortSignal,
+      }),
+    };
   }
 }
