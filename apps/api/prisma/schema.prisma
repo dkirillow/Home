@@ -42,6 +42,8 @@ enum ExpenseCategory {
   REPAIR
   APPLIANCES
   FURNITURE
+  CREDIT
+  TRANSPORT
   OTHER
 }
 
