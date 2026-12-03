@@ -3,13 +3,11 @@ import { Injectable } from '@nestjs/common';
 import type {
   AssetsQuery,    //Фильтры имущества
   DocumentsQuery, //Фильтры документов
-  ExpensesQuery,  //Проверенные фильтры расходов, включая Date
   TaskFilter,     //Допустимые фильтры задач
 } from '@home/shared';
 
 import { DashboardService } from '../dashboard/dashboard.service.js';
 import { DocumentsService } from '../documents/documents.service.js';
-import { ExpensesService } from '../expenses/expenses.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { TasksService } from '../tasks/tasks.service.js';
@@ -20,7 +18,6 @@ export class AiDataService {
     private readonly inventory: InventoryService,
     private readonly documents: DocumentsService,
     private readonly dashboard: DashboardService,
-    private readonly expenses: ExpensesService,
     private readonly payments: PaymentsService,
     private readonly tasks: TasksService,
   ) {}
@@ -42,20 +39,30 @@ export class AiDataService {
     return this.documents.findAll(householdId, query);
   }
 
-  //Получаем полный список расходов по проверенным фильтрам
-  expenseList(
+  // Получаем точную сумму оплаченных платежей за месяц.
+  // Расчёт выполняет PaymentsService по полному набору данных.
+  paymentSummary(
     householdId: string,
-    query: ExpensesQuery,
+    month?: string,
   ) {
-    return this.expenses.findAll(householdId, query);
+    return this.payments.summary(
+      householdId,
+      month,
+    );
   }
 
-  //Сервис сам рассчитывает точную месячную сумму и категории
-  expenseSummary(
+  // Получаем оплаченные платежи для детализации категории.
+  // Итоговую сумму по этому списку AI не вычисляет:
+  // общий агрегат всегда приходит из paymentSummary().
+  paidPaymentList(
     householdId: string,
-    month: string,
   ) {
-    return this.expenses.summary(householdId, month);
+    return this.payments.findAll(
+      householdId,
+      {
+        status: 'PAID',
+      },
+    );
   }
 
   //Получаем неоплаченные платежи; временное окно выберет инструмент

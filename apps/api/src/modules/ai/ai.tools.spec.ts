@@ -83,30 +83,30 @@ describe('Direct AI tools', () => {
     });
   });
 
-  it('считает сумму по всем расходам до ограничения списка', async () => {
+  it('оплаченные платежи используют готовый агрегат сервиса', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(
       new Date('2026-12-02T10:00:00Z'),
     );
 
-    //25 расходов по 100 ₽: модель увидит 20 строк, но полный итог 2500 ₽
-    const expenses = Array.from(
-      { length: 25 },
-      (_, index) => ({
-        title: `Расход ${index + 1}`,
-        amount: 100,
-        category: 'GROCERIES',
-        date: new Date(
-          '2026-12-02T10:00:00Z',
-        ),
-      }),
-    );
+    const summary = {
+      month: '2026-12',
+      total: 2500,
+      byCategory: [
+        {
+          category: 'GROCERIES',
+          total: 2500,
+        },
+      ],
+    };
 
-    const expenseList = vi.fn()
-      .mockResolvedValue(expenses);
+    const paymentSummary = vi.fn()
+      .mockResolvedValue(summary);
+    const paidPaymentList = vi.fn();
 
     const data = {
-      expenseList,
+      paymentSummary,
+      paidPaymentList,
     } as unknown as AiDataService;
 
     const tools = createDirectTools(
@@ -115,44 +115,106 @@ describe('Direct AI tools', () => {
     );
 
     const result =
-      await tools.get_household_expenses.execute!(
+      await tools.get_household_payments.execute!(
+        {},
+        options,
+      );
+
+    expect(paymentSummary)
+      .toHaveBeenCalledWith(
+        'home-1',
+        '2026-12',
+      );
+    expect(paidPaymentList)
+      .not.toHaveBeenCalled();
+    expect(result).toEqual(summary);
+  });
+
+  it('детализирует только оплаченные платежи выбранной категории и месяца', async () => {
+    const paymentSummary = vi.fn()
+      .mockResolvedValue({
+        month: '2026-12',
+        total: 3500,
+        byCategory: [
+          {
+            category: 'GROCERIES',
+            total: 2500,
+          },
+          {
+            category: 'UTILITIES',
+            total: 1000,
+          },
+        ],
+      });
+
+    const paidPaymentList = vi.fn()
+      .mockResolvedValue([
         {
+          title: 'Продукты',
+          amount: 2500,
+          category: 'GROCERIES',
+          paidAt: new Date(
+            '2026-12-02T10:00:00Z',
+          ),
+        },
+        {
+          title: 'Продукты за ноябрь',
+          amount: 900,
+          category: 'GROCERIES',
+          paidAt: new Date(
+            '2026-11-30T10:00:00Z',
+          ),
+        },
+        {
+          title: 'Интернет',
+          amount: 1000,
+          category: 'UTILITIES',
+          paidAt: new Date(
+            '2026-12-02T10:00:00Z',
+          ),
+        },
+      ]);
+
+    const data = {
+      paymentSummary,
+      paidPaymentList,
+    } as unknown as AiDataService;
+
+    const tools = createDirectTools(
+      data,
+      'home-1',
+    );
+
+    const result =
+      await tools.get_household_payments.execute!(
+        {
+          month: '2026-12',
           category: 'GROCERIES',
         },
         options,
       );
 
-    expect(result).toMatchObject({
-      from: '2026-12-01',
-      to: '2026-12-31',
-      totalRub: 2500,
-      total: 25,
-      truncated: true,
-    });
-
-    expect(result).toHaveProperty(
-      'items',
-      expect.arrayContaining([
-        expect.objectContaining({
-          title: 'Расход 1',
-        }),
-      ]),
-    );
-
-    //Даты на границе адаптера уже преобразованы общей схемой
-    expect(expenseList)
+    expect(paymentSummary)
       .toHaveBeenCalledWith(
         'home-1',
-        {
-          from: new Date(
-            '2026-12-01T00:00:00Z',
-          ),
-          to: new Date(
-            '2026-12-31T00:00:00Z',
-          ),
-          category: 'GROCERIES',
-        },
+        '2026-12',
       );
+    expect(paidPaymentList)
+      .toHaveBeenCalledWith(
+        'home-1',
+      );
+    expect(result).toMatchObject({
+      month: '2026-12',
+      category: 'GROCERIES',
+      totalRub: 2500,
+      total: 1,
+      items: [
+        expect.objectContaining({
+          title: 'Продукты',
+          amount: 2500,
+        }),
+      ],
+    });
   });
 
   it('возвращает только черновик задачи', async () => {
@@ -388,49 +450,6 @@ describe('Direct AI tools', () => {
       items: [],
       total: 0,
       truncated: false,
-    });
-  });
-
-  it('месячные расходы используют готовый агрегат сервиса', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(
-      new Date('2026-12-02T10:00:00Z'),
-    );
-
-    const summary = {
-      total: 2500,
-      byCategory: [],
-      averageLast3Months: 1000,
-    };
-
-    const expenseSummary = vi.fn()
-      .mockResolvedValue(summary);
-
-    const expenseList = vi.fn();
-
-    const data = {
-      expenseSummary,
-      expenseList,
-    } as unknown as AiDataService;
-
-    const tools = createDirectTools(data, 'home-1');
-
-    const result =
-      await tools.get_household_expenses.execute!(
-        {},
-        options,
-      );
-
-    expect(expenseSummary).toHaveBeenCalledWith(
-      'home-1',
-      '2026-12',
-    );
-
-    expect(expenseList).not.toHaveBeenCalled();
-
-    expect(result).toEqual({
-      month: '2026-12',
-      summary,
     });
   });
 
