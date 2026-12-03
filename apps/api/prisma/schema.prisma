@@ -99,6 +99,7 @@ model Household {
   documents     Document[]
   expenses      Expense[]
   payments      Payment[]
+  credits       Credit[]
   tasks         Task[]
   shoppingItems ShoppingItem[]
 }
@@ -187,11 +188,32 @@ model Payment {
   dueDate     DateTime
   status      PaymentStatus   @default(PENDING)
   paidAt      DateTime?
+  creditId    String? // платёж из графика кредита; null — обычный платёж
   createdAt   DateTime        @default(now())
   household   Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  credit      Credit?         @relation(fields: [creditId], references: [id], onDelete: SetNull)
   expense     Expense?
 
   @@index([householdId, status, dueDate])
+  @@index([creditId])
+}
+
+// Кредит = график платежей. Сами платежи — обычные Payment с creditId:
+// «Оплачено», сводка за месяц, AI и MCP работают с ними как с любыми платежами.
+// Прогресс (сколько выплачено) не храним — считаем по оплаченным платежам графика.
+model Credit {
+  id            String    @id @default(cuid())
+  householdId   String
+  createdById   String
+  title         String
+  totalAmount   Int // рубли: сколько всего выплатить по договору
+  monthlyAmount Int // рубли: ежемесячный платёж
+  firstDueDate  DateTime
+  createdAt     DateTime  @default(now())
+  household     Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  payments      Payment[]
+
+  @@index([householdId])
 }
 
 model Task {
