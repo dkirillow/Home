@@ -163,7 +163,9 @@ select:not([multiple]) {
 }
 
 
-/* Поля даты (<input type="date">): тот же вид, что у select выше — текст слева,
+/* Системные поля даты (<input type="date">) — остались в формах имущества и документов.
+   В формах платежей и задач вместо них свой календарь: components/ui/date-picker.tsx.
+   Тот же вид, что у select выше — текст слева,
    справа серая иконка календаря из lucide вместо системной.
    Сам всплывающий календарь рисует браузер/система — его стилизовать нельзя.
    @supports: правило только для Chrome/Safari/Edge. В Firefox своя иконка и без
@@ -193,4 +195,17 @@ select:not([multiple]) {
   input[type="date"]::-webkit-date-and-time-value {
     text-align: left;
   }
+}
+
+/* Числовые поля (сумма, период): без стрелочек «вверх/вниз» — число вводят с клавиатуры,
+   а мелкие стрелки только мешают и сбивают значение колесом мыши.
+   Chrome/Safari/Edge прячут их через псевдоэлементы, Firefox — через appearance */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  appearance: textfield;
 }
