@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { HouseholdsModule } from './modules/households/households.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { CreditsModule } from './modules/credits/credits.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TasksModule } from './modules/tasks/tasks.module.js';
 import {DocumentsModule} from './modules/documents/documents.module.js';
@@ -25,6 +26,7 @@ import { AiModule } from './modules/ai/ai.module.js';
     HouseholdsModule, //Подключаем защищённые маршруты домов
     ExpensesModule,
     PaymentsModule,
+    CreditsModule,
     InventoryModule,
     TasksModule,
     DocumentsModule, //Подключаем защищённые маршруты документов

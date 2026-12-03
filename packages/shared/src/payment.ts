@@ -49,6 +49,7 @@ export const paymentSchema = z.object({
   dueDate: isoDateTime,
   status: paymentStatusSchema,
   paidAt: nullableIsoDateTime,
+  creditId: z.string().nullable(), // не null — платёж из графика кредита
   createdAt: isoDateTime,
 });
 export type PaymentDto = z.infer<typeof paymentSchema>;

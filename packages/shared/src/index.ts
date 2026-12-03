@@ -1,6 +1,7 @@
 export * from './asset.js';
 export * from './auth.js';
 export * from './common.js';
+export * from './credit.js';
 export * from './dashboard.js';
 export * from './dates.js';
 export * from './document.js';

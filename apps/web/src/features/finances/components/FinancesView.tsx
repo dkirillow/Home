@@ -1,9 +1,9 @@
 "use client";
 
 //Тут собирается раздел «Финансы»: только платежи (решение команды 03.12) —
-//оплачено за месяц, платежи по категориям и предстоящие платежи
+//оплачено за месяц, предстоящие платежи, кредиты и платежи по категориям
 import { useState } from "react";
-import { CalendarClock, Plus, Wallet } from "lucide-react";
+import { CalendarClock, Landmark, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,9 +14,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { useHousehold } from "@/providers/HouseholdProvider";
 
-import type { CreatePaymentInput, PaymentDto } from "../api/finances.api";
-import { useFinanceActions, usePayments, usePaymentSummary } from "../hooks/useFinances";
+import type { CreateCreditInput, CreatePaymentInput, CreditDto, PaymentDto } from "../api/finances.api";
+import { useCredits, useFinanceActions, usePayments, usePaymentSummary } from "../hooks/useFinances";
 import { CategoryBars } from "./CategoryBars";
+import { CreditForm } from "./CreditForm";
+import { CreditsList } from "./CreditsList";
 import { formatRub } from "./finance-format";
 import { PaymentForm } from "./PaymentForm";
 import { PaymentsList } from "./PaymentsList";
@@ -49,13 +51,24 @@ function FinancesContent({ householdId }: { householdId: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   //Платёж, который ждёт подтверждения удаления
   const [removingPayment, setRemovingPayment] = useState<PaymentDto | null>(null);
+  const [creditOpen, setCreditOpen] = useState(false);
+  //Кредит, который ждёт подтверждения удаления
+  const [removingCredit, setRemovingCredit] = useState<CreditDto | null>(null);
 
   const summaryQuery = usePaymentSummary(householdId);
   const paymentsQuery = usePayments(householdId, { status: "PENDING" });
+  const creditsQuery = useCredits(householdId);
   const actions = useFinanceActions(householdId);
 
-  const pendingPayments = paymentsQuery.data ?? [];
-  const pendingTotal = pendingPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  //Платежи кредитов в общий список не берём — иначе одна ипотека добавит 50 строк.
+  //У каждого кредита показываем только ближайший платёж — в блоке «Кредиты»
+  const pendingPayments = (paymentsQuery.data ?? []).filter((payment) => payment.creditId === null);
+  const credits = creditsQuery.data ?? [];
+  const nextCreditPayments = credits.flatMap((credit) => (credit.nextPayment ? [credit.nextPayment] : []));
+
+  //Счётчик «Предстоящие»: обычные платежи + по одному ближайшему у каждого кредита
+  const upcomingCount = pendingPayments.length + nextCreditPayments.length;
+  const pendingTotal = [...pendingPayments, ...nextCreditPayments].reduce((sum, payment) => sum + payment.amount, 0);
 
   async function createPayment(input: CreatePaymentInput) {
     await actions.createPayment.mutateAsync(input);
@@ -69,6 +82,34 @@ function FinancesContent({ householdId }: { householdId: string }) {
       toast.success(`«${payment.title}» оплачен`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось отметить оплату");
+    }
+  }
+
+  async function createCredit(input: CreateCreditInput) {
+    const credit = await actions.createCredit.mutateAsync(input);
+    toast.success(`График «${credit.title}» создан: ${credit.paymentsCount} платежей`);
+    setCreditOpen(false);
+  }
+
+  //«Оплачено» у кредита оплачивает его ближайший платёж — тем же запросом, что и обычный платёж
+  async function payCredit(credit: CreditDto) {
+    if (!credit.nextPayment) return;
+    try {
+      await actions.pay.mutateAsync(credit.nextPayment.id);
+      toast.success(`Платёж по «${credit.title}» оплачен`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось отметить оплату");
+    }
+  }
+
+  async function confirmRemoveCredit() {
+    if (!removingCredit) return;
+    try {
+      await actions.removeCredit.mutateAsync(removingCredit.id);
+      toast.success("Кредит удалён");
+      setRemovingCredit(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось удалить кредит");
     }
   }
 
@@ -88,10 +129,16 @@ function FinancesContent({ householdId }: { householdId: string }) {
       <PageHeader
         title="Финансы"
         action={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus size={18} aria-hidden />
-            Платёж
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setCreditOpen(true)}>
+              <Landmark size={18} aria-hidden />
+              Кредит
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus size={18} aria-hidden />
+              Платёж
+            </Button>
+          </div>
         }
       />
 
@@ -111,7 +158,7 @@ function FinancesContent({ householdId }: { householdId: string }) {
           <StatCard label="Оплачено за месяц" value={formatRub(summaryQuery.data.total)} icon={Wallet} />
           <StatCard
             label={`Предстоящие платежи · ${formatRub(pendingTotal)}`}
-            value={pendingPayments.length}
+            value={upcomingCount}
             icon={CalendarClock}
           />
         </div>
@@ -135,6 +182,20 @@ function FinancesContent({ householdId }: { householdId: string }) {
           </Card>
         ))}
 
+      {/* Кредиты: круг прогресса и ближайший платёж; блока нет, пока кредитов нет */}
+      {creditsQuery.isError ? (
+        <LoadError message="Не удалось загрузить кредиты." onRetry={() => void creditsQuery.refetch()} />
+      ) : (
+        credits.length > 0 && (
+          <CreditsList
+            credits={credits}
+            payingId={actions.pay.isPending ? (actions.pay.variables ?? null) : null}
+            onPay={(credit) => void payCredit(credit)}
+            onRemove={setRemovingCredit}
+          />
+        )
+      )}
+
       {summaryQuery.isSuccess && <CategoryBars householdId={householdId} summary={summaryQuery.data} />}
 
       {/* Создание платежа */}
@@ -147,6 +208,46 @@ function FinancesContent({ householdId }: { householdId: string }) {
       >
         {/* Размонтируем форму после закрытия, чтобы поля очистились */}
         {createOpen && <PaymentForm onSave={createPayment} />}
+      </FormDialog>
+
+      {/* Создание кредита */}
+      <FormDialog
+        open={creditOpen}
+        onOpenChange={(open) => {
+          if (!actions.createCredit.isPending) setCreditOpen(open);
+        }}
+        title="Новый кредит"
+      >
+        {creditOpen && <CreditForm onSave={createCredit} />}
+      </FormDialog>
+
+      {/* Подтверждение удаления кредита */}
+      <FormDialog
+        open={removingCredit !== null}
+        onOpenChange={(open) => {
+          if (!open && !actions.removeCredit.isPending) setRemovingCredit(null);
+        }}
+        title="Удалить кредит?"
+      >
+        <p className="text-sm text-muted-foreground">
+          Неоплаченные платежи «{removingCredit?.title}» удалятся. Оплаченные останутся в истории трат.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={actions.removeCredit.isPending}
+            onClick={() => setRemovingCredit(null)}
+          >
+            Отмена
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={actions.removeCredit.isPending}
+            onClick={() => void confirmRemoveCredit()}
+          >
+            {actions.removeCredit.isPending ? "Удаляем…" : "Удалить"}
+          </Button>
+        </div>
       </FormDialog>
 
       {/* Подтверждение удаления платежа */}
