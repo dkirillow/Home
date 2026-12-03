@@ -1,9 +1,70 @@
-import {ConflictException, Injectable, UnauthorizedException,} from '@nestjs/common';//409, внедрение зависимости, 401
+import {BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException,} from '@nestjs/common';//400, 409, внедрение зависимости, журнал, 401
 import { JwtService } from '@nestjs/jwt';                                            //Сервис подписи и проверки JWT
 import { compare, hash } from 'bcrypt';                                              //Сравнение пароля и Хеширование
-import { type MeDto, type RegisterInput, type LoginInput, type McpTokenDto,} from '@home/shared'; //Тип безопасного ответа с пользователем и домами. Тип проверенных данных регистрации. Тип проверенных данных входа. Ответ с MCP-токеном
+import { createHash, randomBytes } from 'node:crypto';                                //Случайный токен и необратимый SHA-256-хеш
+import { type ForgotPasswordInput, type MeDto, type RegisterInput, type LoginInput, type McpTokenDto, type ResetPasswordInput,} from '@home/shared'; //Типы проверенных данных Auth и безопасных ответов
 import { MemberRole, Prisma,} from '../../generated/prisma/client.js';               //Роли пользователя внутри дома, Типы и ошибки Prisma
 import { PrismaService } from '../../prisma/prisma.service.js';                      //Сервис доступа к PostgreSQL
+import { MailService } from './mail.service.js';                                     //Отправка ссылки восстановления
+
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const FORGOT_PASSWORD_MIN_DURATION_MS = 500;
+const FORGOT_PASSWORD_EMAIL_COOLDOWN_MS = 60 * 1000;
+
+function hashResetToken(token: string): string {
+  return createHash('sha256')
+    .update(token)
+    .digest('hex');
+}
+
+function smtpErrorDetails(
+  error: unknown,
+): Record<string, string | number> {
+  if (
+    typeof error !== 'object' ||
+    error === null
+  ) {
+    return { code: 'UNKNOWN' };
+  }
+
+  const details: Record<
+    string,
+    string | number
+  > = {};
+
+  for (const key of [
+    'code',
+    'command',
+    'responseCode',
+  ] as const) {
+    const value = Reflect.get(error, key);
+
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number'
+    ) {
+      details[key] = value;
+    }
+  }
+
+  return Object.keys(details).length > 0
+    ? details
+    : { code: 'UNKNOWN' };
+}
+
+async function waitForMinimumDuration(
+  startedAt: number,
+): Promise<void> {
+  const remaining =
+    FORGOT_PASSWORD_MIN_DURATION_MS -
+    (Date.now() - startedAt);
+
+  if (remaining > 0) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, remaining),
+    );
+  }
+}
 
 type AuthSession = {
   accessToken: string; //Подписанный JWT
@@ -13,9 +74,14 @@ type AuthSession = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(
+    AuthService.name,
+  );
+
   constructor(
     private readonly prisma: PrismaService,   //Работа с PostgreSQL
     private readonly jwtService: JwtService,  //Работа с JWT
+    private readonly mailService: MailService, //Отправка писем восстановления
   ) {}
 
   async register(input: RegisterInput): Promise<AuthSession> { //Регистрируем пользователя и создаём его первый дом
@@ -35,7 +101,7 @@ export class AuthService {
     const passwordHash = await hash(input.password, 12);                          //Превращаем пароль в необратимый хеш
 
     try {                                                                         //Все три записи создаются вместе или вместе откатываются
-      const userId = await this.prisma.$transaction(
+      const user = await this.prisma.$transaction(
         async (transaction) => {
           const user = await transaction.user.create({                            //Создаём пользователя
             data: {
@@ -59,12 +125,15 @@ export class AuthService {
             },
           });
 
-          return user.id;                                                                     //Возвращаем ID из транзакции
+          return {
+            id: user.id,
+            tokenVersion: user.tokenVersion,
+          };                                                                                  //Возвращаем данные для новой сессии
         },
       );
 
       
-      return this.createSession(userId);                                                      //Создаём JWT и получаем безопасный профиль
+      return this.createSession(user.id, user.tokenVersion);                                  //Создаём JWT и получаем безопасный профиль
     } catch (error) {
       
       if ( error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') { //P2002 означает нарушение уникальности в базе
@@ -81,6 +150,7 @@ async login(input: LoginInput): Promise<AuthSession> {                          
     select: {
       id: true,
       passwordHash: true,
+      tokenVersion: true,
     },});
 
   if (!user) {throw new UnauthorizedException('Неверный email или пароль',);}            //Не раскрываем, существует ли такой email
@@ -91,8 +161,168 @@ async login(input: LoginInput): Promise<AuthSession> {                          
   
   if (!isPasswordValid) {throw new UnauthorizedException('Неверный email или пароль',);} //Не создаём JWT при неверном пароле
 
-  return this.createSession(user.id);                                                    //Создаём JWT и возвращаем безопасный профиль
+  return this.createSession(user.id, user.tokenVersion);                                 //Создаём JWT и возвращаем безопасный профиль
 }
+
+  async forgotPassword(
+    input: ForgotPasswordInput,
+  ): Promise<void> {
+    const startedAt = Date.now();
+    const token = randomBytes(32).toString(
+      'base64url',
+    );
+    const tokenHash = hashResetToken(token);
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: input.email },
+      select: {
+        id: true,
+        passwordResetTokens: {
+          where: { usedAt: null },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    });
+
+    if (user) {
+      const latestCreatedAt =
+        user.passwordResetTokens[0]?.createdAt;
+
+      // Повторный запрос для одного адреса получает тот же нейтральный ответ,
+      // но не создаёт токен и не отправляет ещё одно письмо.
+      if (
+        latestCreatedAt &&
+        latestCreatedAt.getTime() >
+          Date.now() -
+            FORGOT_PASSWORD_EMAIL_COOLDOWN_MS
+      ) {
+        await waitForMinimumDuration(startedAt);
+        return;
+      }
+
+      const expiresAt = new Date(
+        Date.now() + RESET_TOKEN_TTL_MS,
+      );
+
+      await this.prisma.$transaction(
+        async (transaction) => {
+          // Новая ссылка отменяет все ранее выданные ссылки пользователя.
+          await transaction.passwordResetToken.updateMany({
+            where: {
+              userId: user.id,
+              usedAt: null,
+            },
+            data: { usedAt: new Date() },
+          });
+
+          await transaction.passwordResetToken.create({
+            data: {
+              userId: user.id,
+              tokenHash,
+              expiresAt,
+            },
+          });
+        },
+      );
+
+      try {
+        await this.mailService.sendPasswordReset(
+          input.email,
+          token,
+        );
+      } catch (error) {
+        // Не раскрываем существование email через различие HTTP-ответов.
+        // Неотправленную ссылку сразу делаем недействительной.
+        await this.prisma.passwordResetToken
+          .updateMany({
+            where: {
+              tokenHash,
+              usedAt: null,
+            },
+            data: { usedAt: new Date() },
+          })
+          .catch(() => undefined);
+
+        this.logger.error(
+          'Не удалось отправить письмо восстановления пароля',
+          smtpErrorDetails(error),
+        );
+      }
+    }
+
+    // Существующий и неизвестный email получают одинаковый ответ
+    // не раньше минимального времени обработки.
+    await waitForMinimumDuration(startedAt);
+  }
+
+  async resetPassword(
+    input: ResetPasswordInput,
+  ): Promise<void> {
+    const tokenHash = hashResetToken(
+      input.token,
+    );
+    const passwordHash = await hash(
+      input.password,
+      12,
+    );
+    const now = new Date();
+
+    await this.prisma.$transaction(
+      async (transaction) => {
+        const resetToken =
+          await transaction.passwordResetToken.findUnique({
+            where: { tokenHash },
+            select: {
+              id: true,
+              userId: true,
+            },
+          });
+
+        if (!resetToken) {
+          throw new BadRequestException(
+            'Недействительная или истёкшая ссылка',
+          );
+        }
+
+        // Условный UPDATE обеспечивает одноразовость даже при двух
+        // одновременных запросах с одним токеном.
+        const consumed =
+          await transaction.passwordResetToken.updateMany({
+            where: {
+              id: resetToken.id,
+              usedAt: null,
+              expiresAt: { gt: now },
+            },
+            data: { usedAt: now },
+          });
+
+        if (consumed.count !== 1) {
+          throw new BadRequestException(
+            'Недействительная или истёкшая ссылка',
+          );
+        }
+
+        await transaction.user.update({
+          where: { id: resetToken.userId },
+          data: {
+            passwordHash,
+            tokenVersion: { increment: 1 },
+          },
+        });
+
+        // После смены пароля остальные ссылки тоже больше не действуют.
+        await transaction.passwordResetToken.updateMany({
+          where: {
+            userId: resetToken.userId,
+            usedAt: null,
+          },
+          data: { usedAt: now },
+        });
+      },
+    );
+  }
 
   async getMe(userId: string): Promise<MeDto> {                                          //Получаем безопасные данные пользователя по его ID
     const user = await this.prisma.user.findUnique({
@@ -126,8 +356,23 @@ async login(input: LoginInput): Promise<AuthSession> {                          
 
   //Выпускаем MCP-токен: тот же JWT, но со scope 'mcp' и сроком 30 дней (методичка, раздел 5)
   async issueMcpToken(userId: string): Promise<McpTokenDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { tokenVersion: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException(
+        'Пользователь не найден',
+      );
+    }
+
     const token = await this.jwtService.signAsync(
-      { sub: userId, scope: 'mcp' },
+      {
+        sub: userId,
+        scope: 'mcp',
+        tokenVersion: user.tokenVersion,
+      },
       { expiresIn: '30d' },                                   //Перекрывает общие 7 дней из AuthModule
     );
 
@@ -139,10 +384,14 @@ async login(input: LoginInput): Promise<AuthSession> {                          
 
   private async createSession(                            //Создаём токен и собираем данные сессии
     userId: string,                                       //ID записывается внутрь JWT
+    tokenVersion: number,                                 //Версия позволяет отозвать старые JWT
   ): Promise<AuthSession> {
                                                           //Подписываем JWT и одновременно загружаем профиль
     const [accessToken, data] = await Promise.all([
-      this.jwtService.signAsync({ sub: userId }),
+      this.jwtService.signAsync({
+        sub: userId,
+        tokenVersion,
+      }),
       this.getMe(userId),
     ]);
 

@@ -204,9 +204,20 @@ export function AuthForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password">
-              Пароль
-            </Label>
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="password">
+                Пароль
+              </Label>
+
+              {!isRegister && (
+                <Link
+                  href="/forgot-password"
+                  className="text-sm underline underline-offset-4"
+                >
+                  Забыли пароль?
+                </Link>
+              )}
+            </div>
 
             <Input
               id="password"

@@ -10,7 +10,9 @@ export const EXPENSE_CATEGORIES = [
   'REPAIR',
   'APPLIANCES',
   'FURNITURE',
-  'OTHER',
+  'CREDIT',
+  'TRANSPORT',
+  'OTHER', // «Другое» всегда последним — в списках оно внизу
 ] as const;
 export const expenseCategorySchema = z.enum(EXPENSE_CATEGORIES);
 export type ExpenseCategory = z.infer<typeof expenseCategorySchema>;
@@ -23,6 +25,8 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   REPAIR: 'Ремонт',
   APPLIANCES: 'Техника',
   FURNITURE: 'Мебель',
+  CREDIT: 'Кредит',
+  TRANSPORT: 'Транспорт',
   OTHER: 'Другое',
 };
 

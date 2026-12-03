@@ -95,6 +95,48 @@ docker compose -f compose.prod.yaml exec api node dist/seed/seed.js
 
 Локально: `pnpm db:seed` из корня (собирает api и запускает seed с `apps/api/.env`).
 
+## AI через туннель (временный обход)
+
+Из сети сервера (Финляндия) Polza недоступна: таймаут на оба её IP. С другого компьютера, который
+до Polza достаёт, поднимаем обратный SSH-туннель — запросы api идут через него. TLS сквозной:
+компьютер-посредник передаёт байты, но не видит ни запросов, ни ключа.
+
+```
+api ─▶ polza.ai:8443 (= сервер, extra_hosts) ══SSH══▶ компьютер-посредник ─▶ polza.ai:443
+```
+
+Один раз на сервере:
+
+```bash
+ip -4 addr show docker0 | grep inet                      # адрес моста Docker, обычно 172.17.0.1
+# разрешить туннелю слушать этот адрес (по умолчанию ssh -R слушает только 127.0.0.1)
+echo "GatewayPorts clientspecified" > /etc/ssh/sshd_config.d/home-tunnel.conf
+sshd -t && systemctl reload ssh                          # sshd -t проверяет конфиг ДО перезагрузки
+ufw status                                               # если active — разрешить порт только Docker-сетям:
+# ufw allow from 172.16.0.0/12 to any port 8443 proto tcp
+
+# в deploy/.env:
+#   LLM_TUNNEL_HOST=polza.ai
+#   LLM_BASE_URL=https://polza.ai:8443/api/v1
+cd /opt/home/deploy && docker compose -f compose.prod.yaml up -d api   # up, не restart: перечитывает .env
+```
+
+На компьютере-посреднике, всё время, пока нужен AI (caffeinate — не давать Mac уснуть):
+
+```bash
+caffeinate -i ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes \
+  -R 172.17.0.1:8443:polza.ai:443 root@kaiross.site
+```
+
+Проверка из контейнера (ждём 200 или 401):
+
+```bash
+docker compose -f compose.prod.yaml exec api node -e "fetch('https://polza.ai:8443/api/v1/models',{signal:AbortSignal.timeout(15000)}).then(r=>console.log(r.status)).catch(e=>console.log(e.cause?.code||e.message))"
+```
+
+Выключить обход: очистить `LLM_TUNNEL_HOST` и `LLM_BASE_URL` в `.env`, `up -d api`. Настоящее решение —
+перенести сервер туда, откуда Polza доступна, или сменить провайдера (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`).
+
 Вернуть kairos: `docker compose -f compose.prod.yaml down` здесь, затем `cd /opt/kairos/deploy && docker compose up -d`.
 
 **Не запускать `down -v`**: флаг `-v` удаляет volumes, то есть базу и сертификаты.

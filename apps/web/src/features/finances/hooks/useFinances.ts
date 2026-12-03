@@ -27,11 +27,13 @@ export function usePaymentSummary(householdId: string) {
   });
 }
 
-//Платежи дома с фильтром по статусу
-export function usePayments(householdId: string, filters: PaymentsQuery = {}) {
+//Платежи дома с фильтром по статусу.
+//enabled = false — запрос не идёт, пока данные не понадобятся (отчёт по категории до первого клика)
+export function usePayments(householdId: string, filters: PaymentsQuery = {}, enabled = true) {
   return useQuery({
     queryKey: financeKeys.payments(householdId, filters),
     queryFn: ({ signal }) => financesApi.listPayments(householdId, filters, signal),
+    enabled,
   });
 }
 
