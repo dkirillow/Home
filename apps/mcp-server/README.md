@@ -30,7 +30,7 @@ cp apps/mcp-server/.env.example apps/mcp-server/.env   # вписать HOME_API
 pnpm --filter mcp-server inspector                     # MCP Inspector в браузере
 ```
 
-Токен: войти на сайте → DevTools → Application → Cookies → значение `home_token` (живёт 7 дней).
+Токен: на сайте «Настройки» → «Свой AI-клиент (MCP)» → «Создать токен» (`POST /api/auth/mcp-token`, JWT со `scope: 'mcp'`, живёт 30 дней, принимается только в заголовке `Authorization`). Там же — готовый блок конфига для Claude Desktop с адресом API и ID дома.
 
 ## Claude Desktop
 
@@ -42,7 +42,7 @@ pnpm --filter mcp-server inspector                     # MCP Inspector в бра
   "args": ["/полный/путь/к/Home/apps/mcp-server/dist/stdio.js"],
   "env": {
     "HOME_API_URL": "http://localhost:3001/api",
-    "HOME_API_TOKEN": "JWT из cookie home_token"
+    "HOME_API_TOKEN": "MCP-токен из «Настроек»"
   }
 }
 ```

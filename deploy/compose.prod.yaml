@@ -39,7 +39,14 @@ services:
       WEB_ORIGIN: https://${DOMAIN:?задайте DOMAIN в deploy/.env}
       STORAGE_DIR: /data/uploads # файлы документов — в volume, иначе каждый деплой их стирал бы
       LLM_API_KEY: ${LLM_API_KEY:-} # ключ Polza для AI-чата; пусто — чат отвечает ошибкой, остальное работает
-      AI_TOOLS_MODE: ${AI_TOOLS_MODE:-direct} # direct, пока нет MCP-сервера; потом mcp
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://polza.ai/api/v1} # адрес OpenAI-совместимого API; меняется для туннеля или другого провайдера
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-4o-mini}
+      AI_TOOLS_MODE: ${AI_TOOLS_MODE:-direct} # чат вызывает инструменты напрямую; MCP — для внешних AI-клиентов
+    # Временный обход: из сети сервера (FI) Polza недоступна. С LLM_TUNNEL_HOST=polza.ai имя polza.ai
+    # внутри контейнера указывает на сам сервер, где слушает SSH-туннель через другой компьютер
+    # (deploy/README.md, «AI через туннель»). Без переменной запись фиктивная и ни на что не влияет
+    extra_hosts:
+      - "${LLM_TUNNEL_HOST:-llm-tunnel.invalid}:host-gateway"
     volumes:
       - uploads_data:/data/uploads
 

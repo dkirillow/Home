@@ -1,7 +1,7 @@
 import {ConflictException, Injectable, UnauthorizedException,} from '@nestjs/common';//409, внедрение зависимости, 401
 import { JwtService } from '@nestjs/jwt';                                            //Сервис подписи и проверки JWT
 import { compare, hash } from 'bcrypt';                                              //Сравнение пароля и Хеширование
-import { type MeDto, type RegisterInput, type LoginInput,} from '@home/shared';      //Тип безопасного ответа с пользователем и домами. Тип проверенных данных регистрации. Тип проверенных данных входа
+import { type MeDto, type RegisterInput, type LoginInput, type McpTokenDto,} from '@home/shared'; //Тип безопасного ответа с пользователем и домами. Тип проверенных данных регистрации. Тип проверенных данных входа. Ответ с MCP-токеном
 import { MemberRole, Prisma,} from '../../generated/prisma/client.js';               //Роли пользователя внутри дома, Типы и ошибки Prisma
 import { PrismaService } from '../../prisma/prisma.service.js';                      //Сервис доступа к PostgreSQL
 
@@ -128,7 +128,34 @@ async login(input: LoginInput): Promise<AuthSession> {                          
         role: membership.role,
       })),};}
 
- 
+  //Выпускаем MCP-токен: тот же JWT, но со scope 'mcp' и сроком 30 дней (методичка, раздел 5)
+  async issueMcpToken(userId: string): Promise<McpTokenDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { tokenVersion: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException(
+        'Пользователь не найден',
+      );
+    }
+
+    const token = await this.jwtService.signAsync(
+      {
+        sub: userId,
+        scope: 'mcp',
+        tokenVersion: user.tokenVersion,
+      },
+      { expiresIn: '30d' },                                   //Перекрывает общие 7 дней из AuthModule
+    );
+
+    //Срок берём из самого токена (exp в секундах), чтобы дата в ответе точно совпала с проверкой
+    const { exp } = this.jwtService.decode<{ exp: number }>(token);
+
+    return { token, expiresAt: new Date(exp * 1000).toISOString() };
+  }
+
   private async createSession(                            //Создаём токен и собираем данные сессии
     userId: string,                                       //ID записывается внутрь JWT
     tokenVersion: number,                                 //Версия позволяет отозвать старые JWT
