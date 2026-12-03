@@ -35,8 +35,9 @@ export function PaymentForm({ onSave }: PaymentFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
-    //Категория платежа по умолчанию — коммуналка, как @default в БД
-    defaultValues: { title: "", amount: "", category: "UTILITIES", dueDate: "" },
+    //Категория по умолчанию — «Другое»: нейтральный выбор, пользователь не запишет кредит в коммуналку случайно.
+    //@default(UTILITIES) в БД не трогаем — форма всегда отправляет категорию явно
+    defaultValues: { title: "", amount: "", category: "OTHER", dueDate: "" },
   });
 
   async function submit(values: PaymentFormValues) {
