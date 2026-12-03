@@ -82,6 +82,19 @@ docker compose -f compose.prod.yaml restart web        # перезапусти�
 docker compose -f compose.prod.yaml down               # остановить Home (данные остаются)
 ```
 
+## Демо-аккаунт (seed)
+
+Вход: **demo@home.app / demo12345**. Seed пересоздаёт только демо-аккаунт (и его участника `maria.demo@home.app`),
+чужие аккаунты не трогает. Все даты считаются от «сегодня», поэтому перезапускать утром перед защитой:
+
+```bash
+cd /opt/home/deploy
+docker compose -f compose.prod.yaml exec api node dist/seed/seed.js
+# → Seed готов: demo@home.app / demo12345, дом «Квартира на Лесной». ...
+```
+
+Локально: `pnpm db:seed` из корня (собирает api и запускает seed с `apps/api/.env`).
+
 Вернуть kairos: `docker compose -f compose.prod.yaml down` здесь, затем `cd /opt/kairos/deploy && docker compose up -d`.
 
 **Не запускать `down -v`**: флаг `-v` удаляет volumes, то есть базу и сертификаты.
