@@ -52,17 +52,22 @@ export function AuthGate({
     }
   }, [target, router]);
 
-  //Во время проверки сессии не показываем приватную страницу или форму
-  if (isPending || target) {
-    return (
-      <Skeleton className="mx-auto mt-20 h-20 w-64" />
-    );
-  }
+  //Можно ли показать страницу: login/register — только без сессии, закрытые — только с действующей сессией
+  const allowed =
+    !isPending &&
+    !target &&
+    (guest ? unauthorized : Boolean(me) && !error);
 
-  //Сетевую ошибку или 500 нельзя считать выходом из аккаунта.
-  //Показываем отдельное состояние и разрешаем повторить запрос.
-  if (error && !unauthorized) {
-    return (
+  //Что показать вместо страницы, пока доступ не подтверждён
+  let placeholder: ReactNode = null;
+
+  if (isPending || target) {
+    //Сессия проверяется или уже идёт редирект
+    placeholder = <Skeleton className="mx-auto mt-20 h-20 w-64" />;
+  } else if (error && !unauthorized) {
+    //Сетевую ошибку или 500 нельзя считать выходом из аккаунта.
+    //Показываем отдельное состояние и разрешаем повторить запрос.
+    placeholder = (
       <main className="space-y-4 p-6">
         <p>
           Не удалось проверить сессию.
@@ -75,16 +80,20 @@ export function AuthGate({
     );
   }
 
-  //Страницы login/register доступны пользователю без сессии
-  if (guest && unauthorized) {
-    return <>{children}</>;
-  }
+  return (
+    <>
+      {!allowed && placeholder}
 
-  //Закрытые страницы доступны пользователю с действующей сессией
-  if (!guest && me && !error) {
-    return <>{children}</>;
-  }
-
-  //Ничего не показываем при неопределённом промежуточном состоянии
-  return null;
+      {/* Страница рендерится всегда, но остаётся скрытой, пока доступ не подтверждён.
+          Зачем: Next 16 проверяет instant navigation каждой страницы, рендеря её без cookie.
+          Раньше AuthGate в этот момент не рендерил children вовсе — Next не мог проверить страницу,
+          и на каждой приходилось писать export const instant = false.
+          hidden = display: none (!important в Tailwind): не видно, нет фокуса и кликов.
+          Данные скрытая страница не загрузит: все запросы разделов ждут householdId из сессии.
+          contents — когда страница видна, обёртка не влияет на вёрстку */}
+      <div hidden={!allowed} className="contents">
+        {children}
+      </div>
+    </>
+  );
 }
