@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        //Service worker для push: браузер всегда берёт свежую версию, а не из кеша
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+      {
         source: "/reset-password",
         headers: [
           {
@@ -30,6 +39,32 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/accept-invitation",
+        headers: [
+          {
+            key: "Referrer-Policy",
+            value: "no-referrer",
+          },
+          {
+            key: "Cache-Control",
+            value: "no-store",
+          },
+          {
+            key: "X-Robots-Tag",
+            value: "noindex",
+          },
+        ],
+      },
+      ...["/login", "/register"].map((source) => ({
+        source,
+        headers: [
+          {
+            key: "Referrer-Policy",
+            value: "no-referrer",
+          },
+        ],
+      })),
     ];
   },
   turbopack: {

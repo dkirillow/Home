@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  householdInvitationTokenSchema,
   loginSchema,
   registerSchema,
 } from "@home/shared";
@@ -62,10 +63,12 @@ type FormValues = z.input<
 
 type AuthFormProps = {
   mode: "login" | "register";
+  redirectTo?: string;
 };
 
 export function AuthForm({
   mode,
+  redirectTo,
 }: AuthFormProps) {
   //Преобразуем строковый режим в удобное логическое значение
   const isRegister = mode === "register";
@@ -124,7 +127,7 @@ export function AuthForm({
       );
 
       //Не оставляем форму входа в истории браузера
-      window.location.replace("/");
+      window.location.replace(getPostAuthDestination(redirectTo));
     } catch (error) {
       //Показываем сообщение backend или понятную общую ошибку
       toast.error(
@@ -132,6 +135,31 @@ export function AuthForm({
           ? error.message
           : "Не удалось выполнить запрос",
       );
+    }
+
+    function getPostAuthDestination(redirectTo?: string): string {
+      if (!redirectTo) {
+        return "/";
+      }
+
+      try {
+        const destination = new URL(redirectTo, window.location.origin);
+        const token = destination.searchParams.get("token");
+        const parsedToken =
+          householdInvitationTokenSchema.safeParse(token);
+
+        if (
+          destination.origin !== window.location.origin ||
+          destination.pathname !== "/accept-invitation" ||
+          !parsedToken.success
+        ) {
+          return "/";
+        }
+
+        return `${destination.pathname}?token=${encodeURIComponent(parsedToken.data)}`;
+      } catch {
+        return "/";
+      }
     }
   }
 

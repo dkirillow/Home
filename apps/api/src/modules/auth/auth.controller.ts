@@ -13,11 +13,14 @@ import { ApiTags } from '@nestjs/swagger'; //Группируем маршрут
 
 import {
   AUTH_COOKIE_NAME,   //Общее имя cookie home_token
+  acceptHouseholdInvitationSchema, //Zod-схема принятия приглашения
   loginSchema,        //Zod-схема входа
   registerSchema,     //Zod-схема регистрации
   forgotPasswordSchema, //Zod-схема запроса письма
   resetPasswordSchema, //Zod-схема установки нового пароля
+  type AcceptHouseholdInvitationInput, //Проверенные данные приглашения
   type ForgotPasswordInput, //Проверенный email восстановления
+  type HouseholdSummaryDto, //Дом, добавленный в список пользователя
   type LoginInput,    //Тип проверенных данных входа
   type McpTokenDto,   //Тип ответа с MCP-токеном
   type MeDto,         //Тип ответа с пользователем и домами
@@ -106,6 +109,27 @@ export class AuthController {
     input: ResetPasswordInput,
   ): Promise<void> {
     await this.authService.resetPassword(input);
+  }
+
+  //POST /api/auth/accept-invitation
+  @Post('accept-invitation')
+  @UseGuards(JwtAuthGuard)
+  acceptHouseholdInvitation(
+    @Body({ schema: acceptHouseholdInvitationSchema })
+    input: AcceptHouseholdInvitationInput,
+    @CurrentUser()
+    user: AuthUser,
+  ): Promise<HouseholdSummaryDto> {
+    if (user.scope === 'mcp') {
+      throw new ForbiddenException(
+        'Принимать приглашения можно только из Home',
+      );
+    }
+
+    return this.authService.acceptHouseholdInvitation(
+      user.id,
+      input,
+    );
   }
 
 

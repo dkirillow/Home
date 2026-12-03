@@ -185,4 +185,45 @@ describe('Payments API (e2e)', () => {
     await lev.get(url(levHome, '/summary')).query({ month: '2026-13' }).expect(400);
     await lev.get(url(strangerHome, '/summary')).expect(403);
   });
+
+  // «Период» в форме платежа: подписка на N месяцев — серия с общим seriesId
+  describe('периодический платёж', () => {
+    const series = (seriesId: string) =>
+      prisma.payment.findMany({ where: { seriesId }, orderBy: { dueDate: 'asc' } });
+
+    it('months: 3 → три платежа по месяцам, ответ — первый', async () => {
+      const res = await lev
+        .post(url(levHome))
+        .send({ title: 'Netflix', amount: '990', category: 'OTHER', dueDate: '2027-01-31', months: '3' })
+        .expect(201);
+      expect(res.body).toMatchObject({ title: 'Netflix', important: false });
+      expect(res.body.seriesId).toEqual(expect.any(String));
+
+      const payments = await series(res.body.seriesId);
+      expect(payments.map((payment) => toDateKey(payment.dueDate))).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+      expect(payments.every((payment) => payment.amount === 990 && payment.category === 'OTHER')).toBe(true);
+    });
+
+    it('без months — разовый платёж, seriesId = null; months больше 120 → 400', async () => {
+      const res = await lev.post(url(levHome)).send({ title: 'Разовый', amount: 100, dueDate: '2027-01-10' }).expect(201);
+      expect(res.body.seriesId).toBeNull();
+      await lev.post(url(levHome)).send({ title: 'X', amount: 1, dueDate: '2027-01-10', months: 121 }).expect(400);
+    });
+
+    it('звёздочка у одного платежа серии ставится на все неоплаченные', async () => {
+      const res = await lev.post(url(levHome)).send({ title: 'Spotify', amount: 300, dueDate: '2027-02-05', months: 3 }).expect(201);
+      await lev.patch(url(levHome, `/${res.body.id}`)).send({ important: true }).expect(200);
+      expect((await series(res.body.seriesId)).every((payment) => payment.important)).toBe(true);
+    });
+
+    it('удаление: этот и все следующие неоплаченные; оплаченный и более ранние остаются', async () => {
+      const res = await lev.post(url(levHome)).send({ title: 'Спортзал', amount: 2500, dueDate: '2027-03-01', months: 4 }).expect(201);
+      const [first, second, third] = await series(res.body.seriesId);
+      await lev.post(url(levHome, `/${first!.id}/pay`)).expect(200);
+
+      await lev.delete(url(levHome, `/${third!.id}`)).expect(204);
+      const left = await series(res.body.seriesId);
+      expect(left.map((payment) => payment.id)).toEqual([first!.id, second!.id]);
+    });
+  });
 });

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import type { CreateAssetInput, CreateDocumentInput, CreateExpenseInput, CreateTaskInput } from './index.js';
+import type {
+  AcceptHouseholdInvitationInput,
+  CreateAssetInput,
+  CreateDocumentInput,
+  CreateExpenseInput,
+  CreateHouseholdInput,
+  CreateTaskInput,
+} from './index.js';
 import * as shared from './index.js';
 import {
   createAssetSchema,
@@ -37,7 +44,7 @@ describe('enum-ы совпадают с Prisma', () => {
 // Swagger строит документацию из каждой входной схемы и падает, если не может.
 describe('входные схемы конвертируются в OpenAPI', () => {
   const inputSchemas = Object.entries(shared).filter(
-    ([name]) => /^(create|update)\w+Schema$|Query(Schema)?$/.test(name) && name.endsWith('Schema'),
+    ([name]) => /^(create|update|accept)\w+Schema$|Query(Schema)?$/.test(name) && name.endsWith('Schema'),
   ) as [string, z.ZodType][];
 
   it('схем найдено достаточно', () => {
@@ -102,6 +109,45 @@ describe('поля форм', () => {
       title: 'Полить цветы',
       assigneeId: null,
     });
+  });
+});
+
+describe('контракты домов и приглашений', () => {
+  it('обрезает пробелы в названии нового дома', () => {
+    expect(shared.createHouseholdSchema.parse({ name: '  Семья  ' })).toEqual({
+      name: 'Семья',
+    });
+  });
+
+  it.each([
+    ['пустое название', { name: '   ' }],
+    ['слишком длинное название', { name: 'д'.repeat(61) }],
+  ])('отклоняет: %s', (_, input) => {
+    expect(shared.createHouseholdSchema.safeParse(input).success).toBe(false);
+  });
+
+  it('принимает приглашение только с токеном ожидаемого формата', () => {
+    const input: AcceptHouseholdInvitationInput = {
+      token: 'A'.repeat(43),
+    };
+
+    expect(shared.acceptHouseholdInvitationSchema.parse(input)).toEqual(input);
+    expect(
+      shared.acceptHouseholdInvitationSchema.safeParse({
+        token: '!'.repeat(43),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('проверяет типы входа для создания дома и формат ссылки', () => {
+    const input: CreateHouseholdInput = { name: 'Семья' };
+    const invitation = {
+      url: `https://home.example/accept-invitation?token=${'A'.repeat(43)}`,
+      expiresAt: '2026-12-04T12:00:00.000Z',
+    };
+
+    expect(shared.createHouseholdSchema.parse(input)).toEqual(input);
+    expect(shared.householdInvitationLinkSchema.parse(invitation)).toEqual(invitation);
   });
 });
 

@@ -28,6 +28,12 @@ LLM_BASE_URL: z.url().default('https://polza.ai/api/v1'), //Адрес OpenAI-с
 LLM_MODEL: z.string().trim().min(1).default('openai/gpt-4o-mini'), //ID модели в каталоге Polza
 LLM_API_KEY: z.string().trim().default(''),//Пустой ключ разрешает запустить приложение без работающего AI. AiService позже вернёт понятную ошибку недоступности.
 AI_TOOLS_MODE: z.enum(['direct']).default('direct'), //MCP подключим отдельным этапом вместе со Львом
+  // Web Push (VAPID): пара ключей сервера. Пусто — push выключен, остальное работает.
+  // Сгенерировать: pnpm --filter @home/api exec web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY: z.string().trim().default(''),
+  VAPID_PRIVATE_KEY: z.string().trim().default(''),
+  // Контакт для push-сервисов (Apple, Google): mailto: или https-адрес. Пусто — берём WEB_ORIGIN
+  VAPID_SUBJECT: z.string().trim().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

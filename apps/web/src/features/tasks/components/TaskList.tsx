@@ -7,19 +7,17 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 import type { TaskDto } from "../api/tasks.api";
-import { assigneeLabel, dueLabel } from "./task-format";
+import { dueLabel } from "./task-format";
 
 type TaskListProps = {
   tasks: TaskDto[];
-  myId: string;
-  assetNames: Map<string, string>; //id предмета → название, для бейджа
   togglingId: string | null;       //Задача, чей статус сейчас сохраняется
   onToggle: (task: TaskDto) => void;
   onSelect: (task: TaskDto) => void;
   onRemove: (task: TaskDto) => void; //Корзина в строке: удалить, не открывая задачу
 };
 
-//Маленькая серая метка: категория, срок, исполнитель, предмет
+//Маленькая серая метка: срок и категория
 function Badge({ children, danger = false }: { children: string; danger?: boolean }) {
   return (
     <span
@@ -33,7 +31,7 @@ function Badge({ children, danger = false }: { children: string; danger?: boolea
   );
 }
 
-export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSelect, onRemove }: TaskListProps) {
+export function TaskList({ tasks, togglingId, onToggle, onSelect, onRemove }: TaskListProps) {
   return (
     <Card className="gap-0 p-0">
       <ul className="divide-y">
@@ -41,7 +39,6 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
           const done = task.status === "DONE";
           //Просрочку подсвечиваем только у невыполненных
           const overdue = !done && task.dueDate !== null && daysUntil(task.dueDate) < 0;
-          const assetName = task.assetId ? assetNames.get(task.assetId) : undefined;
 
           return (
             //Задача открывается только по названию, пустые зоны строки ничего не делают —
@@ -77,9 +74,7 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
                 {/* Бейджи — просто текст, не кнопка */}
                 <div className="flex flex-wrap gap-1.5">
                   {task.dueDate && !done && <Badge danger={overdue}>{dueLabel(task.dueDate)}</Badge>}
-                  <Badge>{assigneeLabel(task.assigneeId, myId)}</Badge>
                   <Badge>{TASK_CATEGORY_LABELS[task.category]}</Badge>
-                  {assetName && <Badge>{assetName}</Badge>}
                 </div>
               </div>
 

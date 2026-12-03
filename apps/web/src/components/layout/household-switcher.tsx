@@ -2,13 +2,25 @@
 
 //Тут переключатель «Мой дом» в шапке (пилюля по методичке).
 //По клику открывается меню со списком домов, текущий отмечен галочкой.
-//Пока дом у пользователя один (создавать новые API не умеет), поэтому внизу
-//неактивный пункт «Добавить дом» — видно, что функция предусмотрена.
 import { useState } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown, Plus } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import {
+  createHouseholdSchema,
+  type CreateHouseholdInput,
+  type MeDto,
+} from "@home/shared";
 
-import { useHousehold } from "@/providers/HouseholdProvider";
+import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { householdApi } from "@/features/household/api/household.api";
+import { ME_KEY, useHousehold } from "@/providers/HouseholdProvider";
 
 //Общий вид пунктов меню: 44 px высоты, подсветка при наведении и стрелках клавиатуры
 const item =
@@ -16,6 +28,7 @@ const item =
 
 export function HouseholdSwitcher() {
   const [open, setOpen] = useState(false); //Открыто ли меню — как menuOpen в Header и open в FormDialog
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const { me, householdId, setHouseholdId } = useHousehold();
   const households = me?.households ?? [];
   const current = households.find((household) => household.id === householdId);
@@ -65,14 +78,125 @@ export function HouseholdSwitcher() {
 
             <Menu.Separator className="mx-2 my-1.5 h-px bg-border" />
 
-            <Menu.Item disabled className={item}>
+            <Menu.Item
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                setCreateDialogOpen(true);
+              }}
+            >
               <Plus size={16} strokeWidth={1.5} aria-hidden />
               Добавить дом
-              <span className="ml-auto text-xs">скоро</span>
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
+
+      <CreateHouseholdDialog
+        open={createDialogOpen}
+        onOpenChange={setCreateDialogOpen}
+      />
     </Menu.Root>
+  );
+}
+
+function CreateHouseholdDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { setHouseholdId } = useHousehold();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CreateHouseholdInput>({
+    resolver: zodResolver(createHouseholdSchema),
+    defaultValues: { name: "" },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: householdApi.createHousehold,
+    onSuccess: (household) => {
+      queryClient.setQueryData<MeDto>(ME_KEY, (current) => {
+        if (!current) {
+          return current;
+        }
+
+        if (
+          current.households.some(
+            (existing) => existing.id === household.id,
+          )
+        ) {
+          return current;
+        }
+
+        return {
+          ...current,
+          households: [...current.households, household],
+        };
+      });
+
+      setHouseholdId(household.id);
+      reset({ name: "" });
+      onOpenChange(false);
+      toast.success(`Дом «${household.name}» создан`);
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Не удалось создать дом",
+      );
+    },
+  });
+
+  function submit(values: CreateHouseholdInput) {
+    createMutation.mutate(createHouseholdSchema.parse(values));
+  }
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Создать дом"
+    >
+      <form
+        className="space-y-4"
+        onSubmit={handleSubmit(submit)}
+        noValidate
+      >
+        <div className="space-y-2">
+          <Label htmlFor="household-name">Название</Label>
+          <Input
+            id="household-name"
+            autoFocus
+            maxLength={60}
+            placeholder="Например, Семья"
+            {...register("name")}
+            aria-invalid={Boolean(errors.name)}
+          />
+          {errors.name?.message && (
+            <p className="text-sm text-destructive">
+              {errors.name.message}
+            </p>
+          )}
+        </div>
+
+        <Button
+          className="w-full"
+          type="submit"
+          disabled={createMutation.isPending}
+        >
+          {createMutation.isPending
+            ? "Создаём дом…"
+            : "Создать дом"}
+        </Button>
+      </form>
+    </FormDialog>
   );
 }
