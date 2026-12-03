@@ -14,6 +14,7 @@ describe('Tasks API (e2e)', () => {
   let lev: ReturnType<typeof request.agent>;
   let stranger: ReturnType<typeof request.agent>;
   let levHome: string;
+  let levId: string;
   let strangerHome: string;
   let strangerId: string;
 
@@ -38,7 +39,7 @@ describe('Tasks API (e2e)', () => {
 
     lev = request.agent(app.getHttpServer());
     stranger = request.agent(app.getHttpServer());
-    levHome = (await register(lev, emails[0]!)).householdId;
+    ({ userId: levId, householdId: levHome } = await register(lev, emails[0]!));
     ({ userId: strangerId, householdId: strangerHome } = await register(stranger, emails[1]!));
   });
 
@@ -61,7 +62,10 @@ describe('Tasks API (e2e)', () => {
   });
 
   it('фильтры today / upcoming по Москве и сортировка по сроку', async () => {
-    await create('Просрочено', { dueDate: dayKey(-2) });
+    // Просрочка возникает со временем, задним числом её создать нельзя — кладём напрямую в БД
+    await prisma.task.create({
+      data: { householdId: levHome, createdById: levId, title: 'Просрочено', dueDate: new Date(`${dayKey(-2)}T00:00:00Z`) },
+    });
     await create('Сегодня', { dueDate: dayKey(0) });
     await create('Через неделю', { dueDate: dayKey(7) });
     await create('Завтра', { dueDate: dayKey(1) });
@@ -93,6 +97,20 @@ describe('Tasks API (e2e)', () => {
     const today = (await lev.get(url(levHome)).query({ filter: 'today' }).expect(200)).body as unknown[];
     const stats = await lev.get(url(levHome, '/stats')).expect(200);
     expect(stats.body).toEqual({ active: all.filter((t) => t.status === 'TODO').length, today: today.length, doneThisWeek: 1 });
+  });
+
+  it('срок в прошлом: POST → 400; просроченную можно переименовать и выполнить, но не перенести в прошлое', async () => {
+    await lev.post(url(levHome)).send({ title: 'Вчерашняя', dueDate: dayKey(-1) }).expect(400);
+
+    const overdue = await prisma.task.create({
+      data: { householdId: levHome, createdById: levId, title: 'Старая', dueDate: new Date(`${dayKey(-3)}T00:00:00Z`) },
+    });
+    const path = url(levHome, `/${overdue.id}`);
+    // Форма присылает и старый срок — это не перенос
+    await lev.patch(path).send({ title: 'Старая, переименована', dueDate: dayKey(-3) }).expect(200);
+    await lev.patch(path).send({ status: 'DONE' }).expect(200);
+    await lev.patch(path).send({ dueDate: dayKey(-1) }).expect(400);
+    await lev.patch(path).send({ dueDate: '' }).expect(200); // убрать срок можно
   });
 
   it('исполнитель или предмет из чужого дома → 400', async () => {

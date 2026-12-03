@@ -145,5 +145,20 @@ body {
   body {
     @apply bg-background text-foreground;
   }
- 
+
 }
+
+/* Выпадающие списки: своя стрелка вместо системной — у системной в Safari/Chrome нет отступа справа.
+   Одно правило на все select проекта (платежи, задачи, имущество, документы), классы в формах не меняем.
+   Правило вне @layer: стили без слоя сильнее utilities, иначе px-3 из формы затёр бы padding-right
+   и текст наехал бы на стрелку.
+   Цвет стрелки — --text-secondary (#6b6b70); в data-URI нельзя использовать CSS-переменные */
+select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1rem;
+}
+
