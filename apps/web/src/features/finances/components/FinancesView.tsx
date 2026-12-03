@@ -135,7 +135,7 @@ function FinancesContent({ householdId }: { householdId: string }) {
           </Card>
         ))}
 
-      {summaryQuery.isSuccess && <CategoryBars summary={summaryQuery.data} />}
+      {summaryQuery.isSuccess && <CategoryBars householdId={householdId} summary={summaryQuery.data} />}
 
       {/* Создание платежа */}
       <FormDialog
