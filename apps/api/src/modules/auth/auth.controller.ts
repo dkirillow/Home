@@ -1,6 +1,7 @@
 import {
   Body,       //Получаем и проверяем тело запроса
   Controller, //Объявляем HTTP-контроллер
+  ForbiddenException, //HTTP-ошибка 403
   Get,        //Обрабатываем GET-запрос
   HttpCode,   //Задаём HTTP-статус вручную
   Post,       //Обрабатываем POST-запрос
@@ -15,6 +16,7 @@ import {
   loginSchema,        //Zod-схема входа
   registerSchema,     //Zod-схема регистрации
   type LoginInput,    //Тип проверенных данных входа
+  type McpTokenDto,   //Тип ответа с MCP-токеном
   type MeDto,         //Тип ответа с пользователем и домами
   type RegisterInput, //Тип проверенных данных регистрации
 } from '@home/shared';
@@ -103,6 +105,21 @@ me(
 ): Promise<MeDto> {
   return this.authService.getMe(user.id); //Загружаем профиль по проверенному ID
 }
+
+  //POST /api/auth/mcp-token — кнопка «Создать токен» в «Настройках»
+  @Post('mcp-token')
+  @UseGuards(JwtAuthGuard)
+  issueMcpToken(
+    @CurrentUser()
+    user: AuthUser,
+  ): Promise<McpTokenDto> {
+    //Новый токен — только из веб-сессии: иначе утёкший MCP-токен продлевал бы сам себя бесконечно
+    if (user.scope === 'mcp') {
+      throw new ForbiddenException('Создайте токен в настройках Home');
+    }
+
+    return this.authService.issueMcpToken(user.id);
+  }
 
   //Устанавливаем JWT в безопасную cookie
   private setAuthCookie(
