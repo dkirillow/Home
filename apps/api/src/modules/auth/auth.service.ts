@@ -2,7 +2,7 @@ import {BadRequestException, ConflictException, Injectable, Logger, Unauthorized
 import { JwtService } from '@nestjs/jwt';                                            //Сервис подписи и проверки JWT
 import { compare, hash } from 'bcrypt';                                              //Сравнение пароля и Хеширование
 import { createHash, randomBytes } from 'node:crypto';                                //Случайный токен и необратимый SHA-256-хеш
-import { type ForgotPasswordInput, type MeDto, type RegisterInput, type LoginInput, type McpTokenDto, type ResetPasswordInput,} from '@home/shared'; //Типы проверенных данных Auth и безопасных ответов
+import { type AcceptHouseholdInvitationInput, type ForgotPasswordInput, type HouseholdSummaryDto, type MeDto, type RegisterInput, type LoginInput, type McpTokenDto, type ResetPasswordInput,} from '@home/shared'; //Типы проверенных данных Auth и безопасных ответов
 import { MemberRole, Prisma,} from '../../generated/prisma/client.js';               //Роли пользователя внутри дома, Типы и ошибки Prisma
 import { PrismaService } from '../../prisma/prisma.service.js';                      //Сервис доступа к PostgreSQL
 import { MailService } from './mail.service.js';                                     //Отправка ссылки восстановления
@@ -11,7 +11,7 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 const FORGOT_PASSWORD_MIN_DURATION_MS = 500;
 const FORGOT_PASSWORD_EMAIL_COOLDOWN_MS = 60 * 1000;
 
-function hashResetToken(token: string): string {
+function hashOneTimeToken(token: string): string {
   return createHash('sha256')
     .update(token)
     .digest('hex');
@@ -171,7 +171,7 @@ async login(input: LoginInput): Promise<AuthSession> {                          
     const token = randomBytes(32).toString(
       'base64url',
     );
-    const tokenHash = hashResetToken(token);
+    const tokenHash = hashOneTimeToken(token);
 
     const user = await this.prisma.user.findUnique({
       where: { email: input.email },
@@ -260,7 +260,7 @@ async login(input: LoginInput): Promise<AuthSession> {                          
   async resetPassword(
     input: ResetPasswordInput,
   ): Promise<void> {
-    const tokenHash = hashResetToken(
+    const tokenHash = hashOneTimeToken(
       input.token,
     );
     const passwordHash = await hash(
@@ -320,6 +320,84 @@ async login(input: LoginInput): Promise<AuthSession> {                          
           },
           data: { usedAt: now },
         });
+      },
+    );
+  }
+
+  async acceptHouseholdInvitation(
+    userId: string,
+    input: AcceptHouseholdInvitationInput,
+  ): Promise<HouseholdSummaryDto> {
+    const tokenHash = hashOneTimeToken(input.token);
+    const now = new Date();
+
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const invitation =
+          await transaction.householdInvitation.findUnique({
+            where: { tokenHash },
+            select: {
+              id: true,
+              householdId: true,
+              expiresAt: true,
+              acceptedAt: true,
+              household: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          });
+
+        if (
+          !invitation ||
+          invitation.acceptedAt ||
+          invitation.expiresAt <= now
+        ) {
+          throw new BadRequestException(
+            'Недействительная или истёкшая ссылка-приглашение',
+          );
+        }
+
+        // Условное обновление пропустит только один запрос с этим токеном.
+        const consumed =
+          await transaction.householdInvitation.updateMany({
+            where: {
+              id: invitation.id,
+              acceptedAt: null,
+              expiresAt: { gt: now },
+            },
+            data: { acceptedAt: now },
+          });
+
+        if (consumed.count !== 1) {
+          throw new BadRequestException(
+            'Недействительная или истёкшая ссылка-приглашение',
+          );
+        }
+
+        const membership =
+          await transaction.membership.upsert({
+            where: {
+              userId_householdId: {
+                userId,
+                householdId: invitation.householdId,
+              },
+            },
+            create: {
+              userId,
+              householdId: invitation.householdId,
+              role: MemberRole.MEMBER,
+            },
+            update: {},
+            select: { role: true },
+          });
+
+        return {
+          ...invitation.household,
+          role: membership.role,
+        };
       },
     );
   }

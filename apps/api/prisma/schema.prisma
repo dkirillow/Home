@@ -67,15 +67,16 @@ enum TaskStatus {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  email               String               @unique
-  passwordHash        String
-  name                String
-  tokenVersion        Int                  @default(0)
-  createdAt           DateTime             @default(now())
-  memberships         Membership[]
-  assignedTasks       Task[]               @relation("TaskAssignee")
-  passwordResetTokens PasswordResetToken[]
+  id                          String                @id @default(cuid())
+  email                       String                @unique
+  passwordHash                String
+  name                        String
+  tokenVersion                Int                   @default(0)
+  createdAt                   DateTime              @default(now())
+  memberships                 Membership[]
+  assignedTasks               Task[]                @relation("TaskAssignee")
+  passwordResetTokens         PasswordResetToken[]
+  createdHouseholdInvitations HouseholdInvitation[] @relation("HouseholdInvitationCreator")
 }
 
 model PasswordResetToken {
@@ -91,9 +92,9 @@ model PasswordResetToken {
 }
 
 model Household {
-  id            String         @id @default(cuid())
-  name          String         @default("Мой дом")
-  createdAt     DateTime       @default(now())
+  id            String                @id @default(cuid())
+  name          String                @default("Мой дом")
+  createdAt     DateTime              @default(now())
   memberships   Membership[]
   assets        Asset[]
   documents     Document[]
@@ -101,6 +102,21 @@ model Household {
   payments      Payment[]
   tasks         Task[]
   shoppingItems ShoppingItem[]
+  invitations   HouseholdInvitation[]
+}
+
+model HouseholdInvitation {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  householdId String
+  createdById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation("HouseholdInvitationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
 }
 
 model Membership {

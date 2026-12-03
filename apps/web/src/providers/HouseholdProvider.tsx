@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from "react";
 
-import { useQuery } from "@tanstack/react-query"; //Получаем и кешируем текущую сессию
+import {
+  useQuery, //Получаем и кешируем текущую сессию
+  useQueryClient, //Читаем актуальный список домов при выборе
+} from "@tanstack/react-query";
 
 import {
   authApi,
@@ -34,6 +37,7 @@ export function HouseholdProvider({
 }: {
   children: ReactNode;
 }) {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ME_KEY,
     queryFn: authApi.me,
@@ -62,12 +66,14 @@ export function HouseholdProvider({
     households[0]?.id;
 
   function setHouseholdId(id: string) {
+    const currentMe = queryClient.getQueryData<MeDto>(ME_KEY);
+
     if (
-      me &&
-      households.some((household) => household.id === id)
+      currentMe &&
+      currentMe.households.some((household) => household.id === id)
     ) {
       setSelected({
-        userId: me.user.id,
+        userId: currentMe.user.id,
         householdId: id,
       });
     }
