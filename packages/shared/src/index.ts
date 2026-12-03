@@ -7,6 +7,7 @@ export * from './dates.js';
 export * from './document.js';
 export * from './expense.js';
 export * from './household.js';
+export * from './notification.js';
 export * from './payment.js';
 export * from './shopping.js';
 export * from './task.js';

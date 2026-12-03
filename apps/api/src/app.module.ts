@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -14,12 +15,14 @@ import {DocumentsModule} from './modules/documents/documents.module.js';
 import { ShoppingModule } from './modules/shopping/shopping.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 // Корневой модуль. Сюда подключаются модули разделов: auth, households, inventory, expenses и т. д. Правим минимально: файл общий для двоих.
 @Module({
   imports: [
     // Читает apps/api/.env, проверяет его схемой и делает ConfigService доступным во всех модулях.
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ScheduleModule.forRoot(), // включает @Cron — планировщик push-напоминаний
     PrismaModule,
     HealthModule,
     AuthModule,
@@ -33,6 +36,7 @@ import { AiModule } from './modules/ai/ai.module.js';
     ShoppingModule,
     DashboardModule,
     AiModule, //Подключаем защищённый потоковый чат
+    NotificationsModule, // push-напоминания о сроках
   ],
 })
 export class AppModule {}
