@@ -18,6 +18,7 @@ type CreditFormValues = {
   totalAmount: string;
   monthlyAmount: string;
   firstDueDate: string;
+  important: boolean; //Звёздочка у всех платежей графика
 };
 
 type CreditFormProps = {
@@ -32,7 +33,7 @@ export function CreditForm({ onSave }: CreditFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CreditFormValues>({
-    defaultValues: { title: "", totalAmount: "", monthlyAmount: "", firstDueDate: "" },
+    defaultValues: { title: "", totalAmount: "", monthlyAmount: "", firstDueDate: "", important: false },
   });
 
   //useWatch перерисовывает форму при вводе — предпросмотр графика обновляется сразу
@@ -131,6 +132,11 @@ export function CreditForm({ onSave }: CreditFormProps) {
             (last.amount !== preview.data?.monthlyAmount ? ` (${formatRub(last.amount)})` : "")
           : "Заполните суммы и дату — покажем, сколько будет платежей"}
       </p>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+        <input type="checkbox" {...register("important")} className="size-5 shrink-0 cursor-pointer accent-primary" />
+        Важный — показывать во вкладке «Важное»
+      </label>
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
         {isSubmitting ? "Сохраняем…" : "Создать график"}
