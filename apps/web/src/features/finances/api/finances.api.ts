@@ -7,6 +7,7 @@ import type {
   PaymentDto,         //Один платёж из ответа backend
   PaymentsQuery,      //Фильтр платежей по статусу
   PaymentSummaryDto,  //Оплачено за месяц и по категориям
+  UpdatePaymentInput, //Изменение платежа: например, звёздочка
   PayPaymentResultDto, //Оплаченный платёж (и расход, который backend пока создаёт по старому контракту)
 } from "@home/shared";
 
@@ -57,6 +58,15 @@ export const financesApi = {
     });
   },
 
+  //Звёздочку у платежа серии backend поставит на все её неоплаченные месяцы
+  updatePayment(householdId: string, paymentId: string, input: UpdatePaymentInput) {
+    return api<PaymentDto>(`${getPaymentsPath(householdId)}/${encodeURIComponent(paymentId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  //Платёж подписки — удалятся он и все следующие месяцы
   removePayment(householdId: string, paymentId: string) {
     return api<void>(`${getPaymentsPath(householdId)}/${encodeURIComponent(paymentId)}`, {
       method: "DELETE",

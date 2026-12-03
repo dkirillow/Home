@@ -41,6 +41,12 @@ export function creditSchedule(totalAmount: number, monthlyAmount: number, first
   });
 }
 
+// Периодический платёж: одна сумма каждый месяц, months раз. Тот же календарь, что у кредита
+// (31-е → последний день короткого месяца), поэтому переиспользуем creditSchedule
+export function recurringSchedule(amount: number, months: number, firstDueDate: string): CreditScheduleItem[] {
+  return creditSchedule(amount * months, amount, firstDueDate);
+}
+
 // POST …/credits. firstDueDate — 'ГГГГ-ММ-ДД' из <input type="date">: строкой,
 // потому что из неё строится график по календарным дням
 export const createCreditSchema = z
@@ -49,6 +55,7 @@ export const createCreditSchema = z
     totalAmount: amountInput,
     monthlyAmount: amountInput,
     firstDueDate: z.iso.date({ error: 'Некорректная дата' }),
+    important: z.boolean().optional(), // звёздочка у всех платежей графика
   })
   .refine((input) => input.monthlyAmount <= input.totalAmount, {
     path: ['monthlyAmount'],

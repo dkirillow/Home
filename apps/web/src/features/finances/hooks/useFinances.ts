@@ -76,6 +76,12 @@ export function useFinanceActions(householdId: string) {
     onSuccess: refreshFinances,
   });
 
+  const setImportant = useMutation({
+    mutationFn: ({ paymentId, important }: { paymentId: string; important: boolean }) =>
+      financesApi.updatePayment(householdId, paymentId, { important }),
+    onSuccess: refreshFinances,
+  });
+
   const removePayment = useMutation({
     mutationFn: (paymentId: string) => financesApi.removePayment(householdId, paymentId),
     onSuccess: refreshFinances,
@@ -91,5 +97,5 @@ export function useFinanceActions(householdId: string) {
     onSuccess: refreshFinances,
   });
 
-  return { createPayment, pay, removePayment, createCredit, removeCredit };
+  return { createPayment, pay, setImportant, removePayment, createCredit, removeCredit };
 }
