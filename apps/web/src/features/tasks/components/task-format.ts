@@ -17,8 +17,3 @@ export function dueLabel(dueDate: string) {
   return shortDateFormatter.format(new Date(dueDate));
 }
 
-//Методичка: assigneeId = null — «Семья», свой id — «Я». Других вариантов в MVP нет
-export function assigneeLabel(assigneeId: string | null, myId: string | undefined) {
-  if (assigneeId === null) return "Семья";
-  return assigneeId === myId ? "Я" : "Участник";
-}

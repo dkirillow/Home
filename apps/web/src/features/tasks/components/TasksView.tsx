@@ -17,18 +17,18 @@ import { TasksTab } from "./TasksTab";
 type Tab = "tasks" | "shopping";
 
 export function TasksView() {
-  const { householdId, me } = useHousehold();
+  const { householdId } = useHousehold();
 
-  //HouseholdProvider ещё определяет пользователя и выбранный дом
-  if (!householdId || !me) {
+  //HouseholdProvider ещё определяет выбранный дом
+  if (!householdId) {
     return <Skeleton className="h-40 w-full" />;
   }
 
   //key сбрасывает вкладку, фильтр и формы после переключения дома
-  return <TasksContent key={householdId} householdId={householdId} myId={me.user.id} />;
+  return <TasksContent key={householdId} householdId={householdId} />;
 }
 
-function TasksContent({ householdId, myId }: { householdId: string; myId: string }) {
+function TasksContent({ householdId }: { householdId: string }) {
   const [tab, setTab] = useState<Tab>("tasks");
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
@@ -75,7 +75,6 @@ function TasksContent({ householdId, myId }: { householdId: string; myId: string
       {tab === "tasks" ? (
         <TasksTab
           householdId={householdId}
-          myId={myId}
           filter={filter}
           onFilterChange={setFilter}
           createOpen={createOpen}

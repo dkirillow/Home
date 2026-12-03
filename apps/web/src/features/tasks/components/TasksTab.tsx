@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
-import { useInventory } from "@/features/inventory/hooks/useInventory";
 
 import type { CreateTaskInput, TaskDto } from "../api/tasks.api";
 import { useTaskActions, useTaskStats, useTasks } from "../hooks/useTasks";
@@ -29,25 +28,19 @@ const EMPTY_TEXT: Record<TaskFilter, string> = {
 
 type TasksTabProps = {
   householdId: string;
-  myId: string;
   filter: TaskFilter; //Хранится уровнем выше, чтобы не сбрасываться при переходе в «Покупки»
   onFilterChange: (filter: TaskFilter) => void;
   createOpen: boolean; //Кнопка «Добавить» живёт в шапке страницы
   onCreateOpenChange: (open: boolean) => void;
 };
 
-export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen, onCreateOpenChange }: TasksTabProps) {
+export function TasksTab({ householdId, filter, onFilterChange, createOpen, onCreateOpenChange }: TasksTabProps) {
   const [editingTask, setEditingTask] = useState<TaskDto | null>(null);
   const [removingTask, setRemovingTask] = useState<TaskDto | null>(null);
 
   const statsQuery = useTaskStats(householdId);
   const tasksQuery = useTasks(householdId, filter);
   const actions = useTaskActions(householdId);
-
-  //Предметы дома: для выбора в форме и названия в бейдже
-  const assetsQuery = useInventory(householdId);
-  const assets = assetsQuery.data ?? [];
-  const assetNames = new Map(assets.map((asset) => [asset.id, asset.name]));
 
   async function createTask(input: CreateTaskInput) {
     await actions.create.mutateAsync(input);
@@ -128,8 +121,6 @@ export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen
       ) : tasksQuery.data.length > 0 ? (
         <TaskList
           tasks={tasksQuery.data}
-          myId={myId}
-          assetNames={assetNames}
           togglingId={togglingId}
           onToggle={(task) => void toggleTask(task)}
           onSelect={setEditingTask}
@@ -151,7 +142,7 @@ export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen
         title="Новая задача"
       >
         {/* Размонтируем форму после закрытия, чтобы поля очистились */}
-        {createOpen && <TaskForm myId={myId} assets={assets} onSave={createTask} />}
+        {createOpen && <TaskForm onSave={createTask} />}
       </FormDialog>
 
       {/* Редактирование; отсюда же — удаление */}
@@ -164,7 +155,7 @@ export function TasksTab({ householdId, myId, filter, onFilterChange, createOpen
       >
         {editingTask && (
           <div className="space-y-3">
-            <TaskForm task={editingTask} myId={myId} assets={assets} onSave={updateTask} />
+            <TaskForm task={editingTask} onSave={updateTask} />
             <Button
               variant="destructive"
               className="w-full"
