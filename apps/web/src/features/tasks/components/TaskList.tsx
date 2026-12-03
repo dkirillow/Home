@@ -44,49 +44,55 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
           const assetName = task.assetId ? assetNames.get(task.assetId) : undefined;
 
           return (
-            //Отступы строки отданы её частям: кнопка открытия занимает всё свободное место,
-            //поэтому клик по пустой области строки тоже открывает задачу (замечание команды 02.12)
-            <li key={task.id} className="flex min-h-14 items-stretch">
-              {/* Чекбокс отдельно: клик по нему выполняет задачу. label расширяет зону нажатия */}
-              <label className="flex shrink-0 cursor-pointer items-center pr-3 pl-4 sm:pl-5 lg:pl-6">
-              <input
-                type="checkbox"
-                checked={done}
-                disabled={togglingId === task.id}
-                onChange={() => onToggle(task)}
-                aria-label={done ? `Вернуть «${task.title}» в работу` : `Выполнить «${task.title}»`}
-                className="size-5 shrink-0 cursor-pointer accent-primary"
-              />
+            //Задача открывается только по названию, пустые зоны строки ничего не делают —
+            //так же, как карточки имущества (решение команды 03.12)
+            <li key={task.id} className="flex min-h-14 items-center gap-1 py-2 pr-2 pl-2 sm:pr-3 sm:pl-3 lg:pr-4 lg:pl-4">
+              {/* Чекбокс выполняет задачу. label 44×44 — удобная зона нажатия только вокруг самого чекбокса */}
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={done}
+                  disabled={togglingId === task.id}
+                  onChange={() => onToggle(task)}
+                  aria-label={done ? `Вернуть «${task.title}» в работу` : `Выполнить «${task.title}»`}
+                  className="size-5 shrink-0 cursor-pointer accent-primary"
+                />
               </label>
 
-              <button
-                type="button"
-                onClick={() => onSelect(task)}
-                className="min-w-0 flex-1 space-y-1 py-3 text-left"
-              >
-                <p
+              <div className="min-w-0 flex-1 space-y-1 py-1">
+                {/* inline-block + max-w-full: кнопка шириной с текст, а не со строку.
+                    Справа от названия — уже не кнопка, клик там ничего не открывает */}
+                <button
+                  type="button"
+                  onClick={() => onSelect(task)}
                   className={cn(
-                    "truncate text-[15px] font-medium",
+                    "inline-block max-w-full cursor-pointer truncate rounded-sm text-left align-top text-[15px] font-medium",
+                    "hover:underline focus-visible:outline-2 focus-visible:outline-ring",
                     done && "text-muted-foreground line-through",
                   )}
                 >
                   {task.title}
-                </p>
+                </button>
 
-                <span className="flex flex-wrap gap-1.5">
+                {/* Бейджи — просто текст, не кнопка */}
+                <div className="flex flex-wrap gap-1.5">
                   {task.dueDate && !done && <Badge danger={overdue}>{dueLabel(task.dueDate)}</Badge>}
                   <Badge>{assigneeLabel(task.assigneeId, myId)}</Badge>
                   <Badge>{TASK_CATEGORY_LABELS[task.category]}</Badge>
                   {assetName && <Badge>{assetName}</Badge>}
-                </span>
-              </button>
-
-              {/* Корзина — соседняя кнопка, не внутри кнопки открытия: вложенные кнопки — ошибка HTML */}
-              <div className="flex shrink-0 items-center pr-2 pl-1 sm:pr-3 lg:pr-4">
-                <Button variant="ghost" size="icon" aria-label={`Удалить «${task.title}»`} onClick={() => onRemove(task)}>
-                  <Trash2 className="size-5" strokeWidth={1.5} aria-hidden />
-                </Button>
+                </div>
               </div>
+
+              {/* Корзина — отдельная кнопка, не внутри кнопки открытия: вложенные кнопки — ошибка HTML */}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Удалить «${task.title}»`}
+                onClick={() => onRemove(task)}
+                className="shrink-0"
+              >
+                <Trash2 className="size-5" strokeWidth={1.5} aria-hidden />
+              </Button>
             </li>
           );
         })}
