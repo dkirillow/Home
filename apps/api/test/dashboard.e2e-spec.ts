@@ -56,7 +56,7 @@ describe('Dashboard API (e2e)', () => {
     const res = await lev.get(url(levHome, 'dashboard')).expect(200);
     expect(res.body).toEqual({
       assets: { total: 0, warrantiesExpiringSoon: 0 },
-      finances: { monthTotal: 0, upcomingPayments: 0 },
+      finances: { paidThisMonth: 0, upcomingPayments: 0 },
       documents: { total: 0 },
       tasks: { active: 0, today: 0 },
       upcomingEvents: [],
@@ -88,7 +88,7 @@ describe('Dashboard API (e2e)', () => {
 
     expect(res.body).toMatchObject({
       assets: { total: 3, warrantiesExpiringSoon: 1 },
-      finances: { monthTotal: 3400, upcomingPayments: 1 }, // 2500 + 900 (расход от оплаты); PENDING — только «Интернет»
+      finances: { paidThisMonth: 900, upcomingPayments: 1 }, // только оплаченный «Свет»; ручной расход 2500 не считается; PENDING — только «Интернет»
       documents: { total: 1 },
       tasks: { active: 3, today: 1 },
     });

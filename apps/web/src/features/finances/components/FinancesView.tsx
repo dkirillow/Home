@@ -1,24 +1,22 @@
 "use client";
 
-//Тут собирается раздел «Финансы»: 3 счётчика, категории, платежи и история расходов
+//Тут собирается раздел «Финансы»: только платежи (решение команды 03.12) —
+//оплачено за месяц, платежи по категориям и предстоящие платежи
 import { useState } from "react";
-import { CalendarClock, Plus, TrendingUp, Wallet } from "lucide-react";
+import { CalendarClock, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { useHousehold } from "@/providers/HouseholdProvider";
 
-import type { CreateExpenseInput, CreatePaymentInput, ExpenseDto, PaymentDto } from "../api/finances.api";
-import { useExpenses, useExpenseSummary, useFinanceActions, usePayments } from "../hooks/useFinances";
+import type { CreatePaymentInput, PaymentDto } from "../api/finances.api";
+import { useFinanceActions, usePayments, usePaymentSummary } from "../hooks/useFinances";
 import { CategoryBars } from "./CategoryBars";
-import { ExpenseForm } from "./ExpenseForm";
-import { ExpensesList } from "./ExpensesList";
 import { formatRub } from "./finance-format";
 import { PaymentForm } from "./PaymentForm";
 import { PaymentsList } from "./PaymentsList";
@@ -48,58 +46,29 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
 }
 
 function FinancesContent({ householdId }: { householdId: string }) {
-  //Какая форма создания открыта: расход, платёж или никакая
-  const [createForm, setCreateForm] = useState<"expense" | "payment" | null>(null);
-  //Расход, открытый на редактирование
-  const [editingExpense, setEditingExpense] = useState<ExpenseDto | null>(null);
-  //Что ждёт подтверждения удаления
-  const [removingExpense, setRemovingExpense] = useState<ExpenseDto | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  //Платёж, который ждёт подтверждения удаления
   const [removingPayment, setRemovingPayment] = useState<PaymentDto | null>(null);
 
-  const summaryQuery = useExpenseSummary(householdId);
+  const summaryQuery = usePaymentSummary(householdId);
   const paymentsQuery = usePayments(householdId, { status: "PENDING" });
-  const expensesQuery = useExpenses(householdId);
   const actions = useFinanceActions(householdId);
 
   const pendingPayments = paymentsQuery.data ?? [];
   const pendingTotal = pendingPayments.reduce((sum, payment) => sum + payment.amount, 0);
 
-  async function createExpense(input: CreateExpenseInput) {
-    await actions.createExpense.mutateAsync(input);
-    toast.success("Расход добавлен");
-    setCreateForm(null);
-  }
-
   async function createPayment(input: CreatePaymentInput) {
     await actions.createPayment.mutateAsync(input);
     toast.success("Платёж добавлен");
-    setCreateForm(null);
-  }
-
-  async function updateExpense(input: CreateExpenseInput) {
-    if (!editingExpense) return;
-    await actions.updateExpense.mutateAsync({ expenseId: editingExpense.id, input });
-    toast.success("Изменения сохранены");
-    setEditingExpense(null);
+    setCreateOpen(false);
   }
 
   async function payPayment(payment: PaymentDto) {
     try {
       await actions.pay.mutateAsync(payment.id);
-      toast.success(`«${payment.title}» оплачен — расход добавлен в историю`);
+      toast.success(`«${payment.title}» оплачен`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось отметить оплату");
-    }
-  }
-
-  async function confirmRemoveExpense() {
-    if (!removingExpense) return;
-    try {
-      await actions.removeExpense.mutateAsync(removingExpense.id);
-      toast.success("Расход удалён");
-      setRemovingExpense(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Не удалось удалить расход");
     }
   }
 
@@ -119,20 +88,14 @@ function FinancesContent({ householdId }: { householdId: string }) {
       <PageHeader
         title="Финансы"
         action={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setCreateForm("payment")}>
-              <Plus size={18} aria-hidden />
-              Платёж
-            </Button>
-            <Button onClick={() => setCreateForm("expense")}>
-              <Plus size={18} aria-hidden />
-              Расход
-            </Button>
-          </div>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus size={18} aria-hidden />
+            Платёж
+          </Button>
         }
       />
 
-      {/* 3 счётчика: сводка месяца и неоплаченные платежи */}
+      {/* 2 счётчика: оплачено за месяц и неоплаченные платежи */}
       {summaryQuery.isPending || paymentsQuery.isPending ? (
         <Skeleton className="h-28 w-full" />
       ) : summaryQuery.isError || paymentsQuery.isError ? (
@@ -144,13 +107,8 @@ function FinancesContent({ householdId }: { householdId: string }) {
           }}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <StatCard label="Расходы за месяц" value={formatRub(summaryQuery.data.total)} icon={Wallet} />
-          <StatCard
-            label="Среднее за 3 месяца"
-            value={formatRub(summaryQuery.data.averageLast3Months)}
-            icon={TrendingUp}
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StatCard label="Оплачено за месяц" value={formatRub(summaryQuery.data.total)} icon={Wallet} />
           <StatCard
             label={`Предстоящие платежи · ${formatRub(pendingTotal)}`}
             value={pendingPayments.length}
@@ -159,9 +117,7 @@ function FinancesContent({ householdId }: { householdId: string }) {
         </div>
       )}
 
-      {summaryQuery.isSuccess && <CategoryBars summary={summaryQuery.data} />}
-
-      {/* Предстоящие платежи */}
+      {/* Предстоящие платежи: просроченные backend отдаёт первыми, PaymentsList красит их красным */}
       {paymentsQuery.isSuccess &&
         (pendingPayments.length > 0 ? (
           <PaymentsList
@@ -173,103 +129,24 @@ function FinancesContent({ householdId }: { householdId: string }) {
         ) : (
           <Card className="flex-row items-center justify-between gap-3 p-4 sm:p-5 lg:p-6">
             <p className="text-sm text-muted-foreground">Неоплаченных платежей нет.</p>
-            <Button variant="outline" onClick={() => setCreateForm("payment")}>
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
               Добавить платёж
             </Button>
           </Card>
         ))}
 
-      {/* История расходов */}
-      {expensesQuery.isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : expensesQuery.isError ? (
-        <LoadError message={expensesQuery.error.message} onRetry={() => void expensesQuery.refetch()} />
-      ) : expensesQuery.data.length > 0 ? (
-        <ExpensesList expenses={expensesQuery.data} onSelect={setEditingExpense} />
-      ) : (
-        <EmptyState
-          icon={Wallet}
-          title="Пока нет расходов"
-          description="Добавьте первый расход или отметьте платёж оплаченным."
-          action={<Button onClick={() => setCreateForm("expense")}>Добавить расход</Button>}
-        />
-      )}
-
-      {/* Создание расхода */}
-      <FormDialog
-        open={createForm === "expense"}
-        onOpenChange={(open) => {
-          if (!actions.createExpense.isPending) setCreateForm(open ? "expense" : null);
-        }}
-        title="Новый расход"
-      >
-        {/* Размонтируем форму после закрытия, чтобы поля очистились */}
-        {createForm === "expense" && <ExpenseForm onSave={createExpense} />}
-      </FormDialog>
+      {summaryQuery.isSuccess && <CategoryBars summary={summaryQuery.data} />}
 
       {/* Создание платежа */}
       <FormDialog
-        open={createForm === "payment"}
+        open={createOpen}
         onOpenChange={(open) => {
-          if (!actions.createPayment.isPending) setCreateForm(open ? "payment" : null);
+          if (!actions.createPayment.isPending) setCreateOpen(open);
         }}
         title="Новый платёж"
       >
-        {createForm === "payment" && <PaymentForm onSave={createPayment} />}
-      </FormDialog>
-
-      {/* Редактирование расхода; отсюда же — удаление */}
-      <FormDialog
-        open={editingExpense !== null}
-        onOpenChange={(open) => {
-          if (!open && !actions.updateExpense.isPending) setEditingExpense(null);
-        }}
-        title="Расход"
-      >
-        {editingExpense && (
-          <div className="space-y-3">
-            <ExpenseForm expense={editingExpense} onSave={updateExpense} />
-            <Button
-              variant="destructive"
-              className="w-full"
-              onClick={() => {
-                setRemovingExpense(editingExpense);
-                setEditingExpense(null);
-              }}
-            >
-              Удалить расход
-            </Button>
-          </div>
-        )}
-      </FormDialog>
-
-      {/* Подтверждение удаления расхода */}
-      <FormDialog
-        open={removingExpense !== null}
-        onOpenChange={(open) => {
-          if (!open && !actions.removeExpense.isPending) setRemovingExpense(null);
-        }}
-        title="Удалить расход?"
-      >
-        <p className="text-sm text-muted-foreground">
-          «{removingExpense?.title}» пропадёт из истории и из суммы за месяц.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            disabled={actions.removeExpense.isPending}
-            onClick={() => setRemovingExpense(null)}
-          >
-            Отмена
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={actions.removeExpense.isPending}
-            onClick={() => void confirmRemoveExpense()}
-          >
-            {actions.removeExpense.isPending ? "Удаляем…" : "Удалить"}
-          </Button>
-        </div>
+        {/* Размонтируем форму после закрытия, чтобы поля очистились */}
+        {createOpen && <PaymentForm onSave={createPayment} />}
       </FormDialog>
 
       {/* Подтверждение удаления платежа */}

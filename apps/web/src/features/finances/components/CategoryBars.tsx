@@ -1,26 +1,26 @@
-//Тут находится блок «Расходы по категориям»: полоски вместо графика (методичка)
-import { EXPENSE_CATEGORY_LABELS, type ExpenseSummaryDto } from "@home/shared";
+//Тут находится блок «Платежи по категориям»: полоски вместо графика (методичка)
+import { EXPENSE_CATEGORY_LABELS, type PaymentSummaryDto } from "@home/shared";
 
 import { Card } from "@/components/ui/card";
 
 import { formatRub } from "./finance-format";
 
 type CategoryBarsProps = {
-  summary: ExpenseSummaryDto;
+  summary: PaymentSummaryDto;
 };
 
 export function CategoryBars({ summary }: CategoryBarsProps) {
   return (
     <Card className="gap-4 p-4 sm:p-5 lg:p-6">
-      <h2 className="text-[17px] font-semibold lg:text-lg">Расходы по категориям</h2>
+      <h2 className="text-[17px] font-semibold lg:text-lg">Платежи по категориям</h2>
 
       {summary.byCategory.length === 0 ? (
-        <p className="text-sm text-muted-foreground">В этом месяце расходов пока нет.</p>
+        <p className="text-sm text-muted-foreground">В этом месяце оплаченных платежей пока нет.</p>
       ) : (
         <ul className="space-y-4">
           {/* backend уже отсортировал категории по убыванию суммы */}
           {summary.byCategory.map((item) => {
-            //Доля категории от всех расходов месяца, в процентах
+            //Доля категории от всего оплаченного за месяц, в процентах
             const percent = Math.round((item.total / summary.total) * 100);
 
             return (

@@ -3,9 +3,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { ApiClient } from './api-client.js';
 import { registerDocumentsTool } from './tools/documents.js';
-import { registerExpensesTool } from './tools/expenses.js';
 import { registerInventoryTool } from './tools/inventory.js';
 import { registerOverviewTool } from './tools/overview.js';
+import { registerPaymentSummaryTool } from './tools/payment-summary.js';
 import { registerPaymentsTool } from './tools/payments.js';
 import { registerTasksTools } from './tools/tasks.js';
 
@@ -16,7 +16,7 @@ export function createServer(api: ApiClient): McpServer {
   registerOverviewTool(server, api);
   registerInventoryTool(server, api);
   registerDocumentsTool(server, api);
-  registerExpensesTool(server, api);
+  registerPaymentSummaryTool(server, api); // get_household_payments: оплачено за месяц
   registerPaymentsTool(server, api);
   registerTasksTools(server, api); // get_household_tasks + create_household_task
 

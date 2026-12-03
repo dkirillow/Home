@@ -7,6 +7,7 @@ import {
   createPaymentSchema,
   EXPENSE_CATEGORIES,       //У платежей тот же справочник категорий, что у расходов
   EXPENSE_CATEGORY_LABELS,
+  toDateKey,
   type ExpenseCategory,
 } from "@home/shared";
 
@@ -88,7 +89,14 @@ export function PaymentForm({ onSave }: PaymentFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="payment-due">Оплатить до</Label>
-        <Input id="payment-due" type="date" {...register("dueDate")} aria-invalid={Boolean(errors.dueDate)} />
+        {/* min — подсказка календарю: прошлые дни недоступны. Настоящую проверку делает backend (400) */}
+        <Input
+          id="payment-due"
+          type="date"
+          min={toDateKey(new Date())}
+          {...register("dueDate")}
+          aria-invalid={Boolean(errors.dueDate)}
+        />
         {errors.dueDate?.message && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
       </div>
 
