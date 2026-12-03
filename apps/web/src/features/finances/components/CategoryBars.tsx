@@ -185,7 +185,7 @@ function CategoryReport({ isPending, isError, onRetry, payments }: CategoryRepor
   }
 
   return (
-    <ul className="mx-2 mt-1 mb-3 divide-y border-l-2 pl-3 text-sm">
+    <ul className="mx-2 mt-1 mb-3 divide-y text-sm">
       {payments.map((payment) => (
         <li key={payment.id} className="flex items-baseline justify-between gap-3 py-2">
           <span className="min-w-0">

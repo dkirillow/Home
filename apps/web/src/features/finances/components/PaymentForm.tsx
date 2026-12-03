@@ -1,17 +1,19 @@
 "use client";
 
-//Тут находится форма нового платежа: что, сколько и до какого числа оплатить
-import { useForm } from "react-hook-form";
+//Тут находится форма нового платежа: что, сколько, до какого числа и на сколько месяцев вперёд
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createPaymentSchema,
   EXPENSE_CATEGORIES,       //У платежей тот же справочник категорий, что у расходов
   EXPENSE_CATEGORY_LABELS,
+  MAX_PAYMENT_MONTHS,
   toDateKey,
   type ExpenseCategory,
 } from "@home/shared";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -22,6 +24,8 @@ type PaymentFormValues = {
   amount: string;
   category: ExpenseCategory;
   dueDate: string;
+  months: string;     //«Период»: строка из поля, схема превратит в число
+  important: boolean; //Звёздочка
 };
 
 type PaymentFormProps = {
@@ -31,13 +35,15 @@ type PaymentFormProps = {
 export function PaymentForm({ onSave }: PaymentFormProps) {
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     //Категория по умолчанию — «Другое»: нейтральный выбор, пользователь не запишет кредит в коммуналку случайно.
     //@default(UTILITIES) в БД не трогаем — форма всегда отправляет категорию явно
-    defaultValues: { title: "", amount: "", category: "OTHER", dueDate: "" },
+    //Период 1 — разовый платёж, как раньше
+    defaultValues: { title: "", amount: "", category: "OTHER", dueDate: "", months: "1", important: false },
   });
 
   async function submit(values: PaymentFormValues) {
@@ -90,15 +96,41 @@ export function PaymentForm({ onSave }: PaymentFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="payment-due">Оплатить до</Label>
-        {/* min — подсказка календарю: прошлые дни недоступны. Настоящую проверку делает backend (400) */}
-        <Input
-          id="payment-due"
-          type="date"
-          min={toDateKey(new Date())}
-          {...register("dueDate")}
-          aria-invalid={Boolean(errors.dueDate)}
+        {/* Свой календарь вместо системного; Controller связывает его с формой, как register — обычный input.
+            min — прошлые дни недоступны. Настоящую проверку делает backend (400) */}
+        <Controller
+          name="dueDate"
+          control={control}
+          render={({ field }) => (
+            <DatePicker
+              id="payment-due"
+              value={field.value}
+              onChange={field.onChange}
+              min={toDateKey(new Date())}
+              invalid={Boolean(errors.dueDate)}
+            />
+          )}
         />
         {errors.dueDate?.message && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="payment-months">Период, месяцев</Label>
+        <Input
+          id="payment-months"
+          type="number"
+          min="1"
+          max={MAX_PAYMENT_MONTHS}
+          step="1"
+          inputMode="numeric"
+          {...register("months")}
+          aria-invalid={Boolean(errors.months)}
+          aria-describedby="payment-months-hint"
+        />
+        <p id="payment-months-hint" className="text-xs text-muted-foreground">
+          1 — разовый платёж. Например, подписка на год — 12: платёж будет появляться 1-го числа каждого месяца
+        </p>
+        {errors.months?.message && <p className="text-sm text-destructive">{errors.months.message}</p>}
       </div>
 
       <div className="space-y-2">
@@ -115,6 +147,11 @@ export function PaymentForm({ onSave }: PaymentFormProps) {
           ))}
         </select>
       </div>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+        <input type="checkbox" {...register("important")} className="size-5 shrink-0 cursor-pointer accent-primary" />
+        Важный — показывать во вкладке «Важное»
+      </label>
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
         {isSubmitting ? "Сохраняем…" : "Сохранить"}

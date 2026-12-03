@@ -11,16 +11,29 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   PAID: 'Оплачен',
 };
 
+// Периодический платёж (подписка) — не больше 10 лет вперёд
+export const MAX_PAYMENT_MONTHS = 120;
+
 // status здесь нет: оплатить можно только через POST …/payments/:id/pay.
 export const createPaymentSchema = z.object({
   title: requiredText(120, 'Введите название'),
   amount: amountInput,
   category: expenseCategorySchema.optional(), // в БД по умолчанию UTILITIES
   dueDate: dateInput,
+  // «Период»: на сколько месяцев вперёд поставить платёж. 1 или нет — разовый.
+  // coerce: из формы приходит строкой
+  months: z.coerce
+    .number({ error: 'Введите число месяцев' })
+    .int('Целое число месяцев')
+    .min(1, 'Минимум 1 месяц')
+    .max(MAX_PAYMENT_MONTHS, `Не больше ${MAX_PAYMENT_MONTHS} месяцев`)
+    .optional(),
+  important: z.boolean().optional(), // звёздочка
 });
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
 
-export const updatePaymentSchema = createPaymentSchema.partial();
+// months менять нельзя: серия уже создана. Остальное — как при создании, но всё необязательно
+export const updatePaymentSchema = createPaymentSchema.omit({ months: true }).partial();
 export type UpdatePaymentInput = z.infer<typeof updatePaymentSchema>;
 
 // GET …/payments?status=PENDING
@@ -49,6 +62,9 @@ export const paymentSchema = z.object({
   dueDate: isoDateTime,
   status: paymentStatusSchema,
   paidAt: nullableIsoDateTime,
+  creditId: z.string().nullable(), // не null — платёж из графика кредита
+  seriesId: z.string().nullable(), // не null — периодический платёж (месяц из серии)
+  important: z.boolean(),
   createdAt: isoDateTime,
 });
 export type PaymentDto = z.infer<typeof paymentSchema>;
