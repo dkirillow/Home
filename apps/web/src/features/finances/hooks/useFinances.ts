@@ -3,7 +3,12 @@
 //Тут React Query связывает Payments API с интерфейсом
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { financesApi, type CreatePaymentInput, type PaymentsQuery } from "../api/finances.api";
+import {
+  financesApi,
+  type CreateCreditInput,
+  type CreatePaymentInput,
+  type PaymentsQuery,
+} from "../api/finances.api";
 import { invalidateDashboard } from "@/features/dashboard/hooks/useDashboard";
 
 //Все ключи раздела в одном месте, как inventoryKeys у имущества
@@ -17,7 +22,18 @@ export const financeKeys = {
 
   payments: (householdId: string, filters: PaymentsQuery) =>
     [...financeKeys.household(householdId), "payments", filters] as const,
+
+  //Кредиты внутри household: refreshFinances() обновит и их — оплата двигает прогресс
+  credits: (householdId: string) => [...financeKeys.household(householdId), "credits"] as const,
 };
+
+//Кредиты дома с прогрессом и ближайшим платежом
+export function useCredits(householdId: string) {
+  return useQuery({
+    queryKey: financeKeys.credits(householdId),
+    queryFn: ({ signal }) => financesApi.listCredits(householdId, signal),
+  });
+}
 
 //Оплачено за текущий месяц и по категориям
 export function usePaymentSummary(householdId: string) {
@@ -65,5 +81,15 @@ export function useFinanceActions(householdId: string) {
     onSuccess: refreshFinances,
   });
 
-  return { createPayment, pay, removePayment };
+  const createCredit = useMutation({
+    mutationFn: (input: CreateCreditInput) => financesApi.createCredit(householdId, input),
+    onSuccess: refreshFinances,
+  });
+
+  const removeCredit = useMutation({
+    mutationFn: (creditId: string) => financesApi.removeCredit(householdId, creditId),
+    onSuccess: refreshFinances,
+  });
+
+  return { createPayment, pay, removePayment, createCredit, removeCredit };
 }

@@ -1,7 +1,9 @@
 //Тут находятся запросы frontend к Payments API. Расходы в интерфейсе больше не показываем:
 //раздел «Финансы» — только платежи (решение команды 03.12). Таблица расходов в БД остаётся
 import type {
+  CreateCreditInput,  //Данные нового кредита: сумма, платёж, дата первого платежа
   CreatePaymentInput, //Данные нового платежа
+  CreditDto,          //Кредит с прогрессом и ближайшим платежом
   PaymentDto,         //Один платёж из ответа backend
   PaymentsQuery,      //Фильтр платежей по статусу
   PaymentSummaryDto,  //Оплачено за месяц и по категориям
@@ -11,10 +13,21 @@ import type {
 import { api } from "@/lib/api"; //Общий fetch-клиент с cookie и обработкой ошибок
 
 //Разрешаем остальным frontend-файлам получать типы через finances.api
-export type { CreatePaymentInput, PaymentDto, PaymentsQuery, PaymentSummaryDto } from "@home/shared";
+export type {
+  CreateCreditInput,
+  CreatePaymentInput,
+  CreditDto,
+  PaymentDto,
+  PaymentsQuery,
+  PaymentSummaryDto,
+} from "@home/shared";
 
 function getPaymentsPath(householdId: string) {
   return `/households/${encodeURIComponent(householdId)}/payments`;
+}
+
+function getCreditsPath(householdId: string) {
+  return `/households/${encodeURIComponent(householdId)}/credits`;
 }
 
 export const financesApi = {
@@ -46,6 +59,26 @@ export const financesApi = {
 
   removePayment(householdId: string, paymentId: string) {
     return api<void>(`${getPaymentsPath(householdId)}/${encodeURIComponent(paymentId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  //Кредиты с прогрессом. Оплата платежа кредита — обычный pay() выше
+  listCredits(householdId: string, signal?: AbortSignal) {
+    return api<CreditDto[]>(getCreditsPath(householdId), { signal });
+  },
+
+  //Backend сам построит график платежей на весь срок
+  createCredit(householdId: string, input: CreateCreditInput) {
+    return api<CreditDto>(getCreditsPath(householdId), {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  //Удаляет кредит и неоплаченные платежи; оплаченные остаются в истории
+  removeCredit(householdId: string, creditId: string) {
+    return api<void>(`${getCreditsPath(householdId)}/${encodeURIComponent(creditId)}`, {
       method: "DELETE",
     });
   },
