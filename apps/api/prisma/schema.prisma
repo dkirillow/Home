@@ -67,17 +67,19 @@ enum TaskStatus {
 }
 
 model User {
-  id                   String                @id @default(cuid())
-  email                String                @unique
-  passwordHash         String
-  name                 String
-  tokenVersion         Int                   @default(0)
-  createdAt            DateTime              @default(now())
-  memberships          Membership[]
-  assignedTasks        Task[]                @relation("TaskAssignee")
-  passwordResetTokens  PasswordResetToken[]
-  pushSubscriptions    PushSubscription[]
-  notificationSettings NotificationSettings?
+  id                          String                @id @default(cuid())
+  email                       String                @unique
+  passwordHash                String
+  name                        String
+  tokenVersion                Int                   @default(0)
+  createdAt                   DateTime              @default(now())
+  memberships                 Membership[]
+  assignedTasks               Task[]                @relation("TaskAssignee")
+  passwordResetTokens         PasswordResetToken[]
+  pushSubscriptions           PushSubscription[]
+  notificationSettings        NotificationSettings?
+  // Приглашения, которые создал пользователь. Строка потерялась при слиянии dev с веткой приглашений (#65)
+  createdHouseholdInvitations HouseholdInvitation[] @relation("HouseholdInvitationCreator")
 }
 
 model PasswordResetToken {
