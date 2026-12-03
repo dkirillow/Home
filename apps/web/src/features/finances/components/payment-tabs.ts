@@ -46,6 +46,11 @@ export function visiblePayments(pending: PaymentDto[], now: Date = new Date()): 
   });
 }
 
+//Платёж нужно оплатить в этом месяце: срок в текущем месяце или раньше (просроченный тоже ещё должны)
+export function isDueThisMonth(payment: PaymentDto, now: Date = new Date()) {
+  return toDateKey(payment.dueDate).slice(0, 7) <= toDateKey(now).slice(0, 7);
+}
+
 export function isUpcoming(payment: PaymentDto) {
   return daysUntil(payment.dueDate) < UPCOMING_DAYS;
 }
