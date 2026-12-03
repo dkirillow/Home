@@ -67,15 +67,17 @@ enum TaskStatus {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  email               String               @unique
-  passwordHash        String
-  name                String
-  tokenVersion        Int                  @default(0)
-  createdAt           DateTime             @default(now())
-  memberships         Membership[]
-  assignedTasks       Task[]               @relation("TaskAssignee")
-  passwordResetTokens PasswordResetToken[]
+  id                   String                @id @default(cuid())
+  email                String                @unique
+  passwordHash         String
+  name                 String
+  tokenVersion         Int                   @default(0)
+  createdAt            DateTime              @default(now())
+  memberships          Membership[]
+  assignedTasks        Task[]                @relation("TaskAssignee")
+  passwordResetTokens  PasswordResetToken[]
+  pushSubscriptions    PushSubscription[]
+  notificationSettings NotificationSettings?
 }
 
 model PasswordResetToken {
@@ -247,4 +249,29 @@ model ShoppingItem {
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId, isBought])
+}
+
+// Подписка одного браузера/устройства на push. У пользователя их может быть несколько:
+// телефон, ноутбук. Данные выдаёт браузер (PushManager.subscribe), сервер только хранит
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique // адрес push-сервиса браузера (Apple, Google, Mozilla) — у устройства свой
+  p256dh    String // публичный ключ браузера: им шифруем текст уведомления
+  auth      String // секрет браузера для того же шифрования
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Настройки напоминаний пользователя (вкладка «Уведомления» в Настройках).
+// Строки нет — действуют значения по умолчанию
+model NotificationSettings {
+  userId       String   @id
+  remindDays   Int[]    @default([0, 1]) // за сколько дней до срока напоминать: 0 — в день срока
+  timezone     String   @default("Europe/Moscow") // 9:00 и 17:00 считаем по часовому поясу пользователя
+  lastSentSlot String? // «2026-12-03 09» — последняя рассылка: защита от повтора
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
