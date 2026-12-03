@@ -1,6 +1,8 @@
-//Тут находится список задач: чекбокс «выполнено», название и бейджи
+//Тут находится список задач: чекбокс «выполнено», название с бейджами и кнопка удаления
+import { Trash2 } from "lucide-react";
 import { TASK_CATEGORY_LABELS, daysUntil } from "@home/shared";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +16,7 @@ type TaskListProps = {
   togglingId: string | null;       //Задача, чей статус сейчас сохраняется
   onToggle: (task: TaskDto) => void;
   onSelect: (task: TaskDto) => void;
+  onRemove: (task: TaskDto) => void; //Корзина в строке: удалить, не открывая задачу
 };
 
 //Маленькая серая метка: категория, срок, исполнитель, предмет
@@ -30,7 +33,7 @@ function Badge({ children, danger = false }: { children: string; danger?: boolea
   );
 }
 
-export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSelect }: TaskListProps) {
+export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSelect, onRemove }: TaskListProps) {
   return (
     <Card className="gap-0 p-0">
       <ul className="divide-y">
@@ -41,8 +44,11 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
           const assetName = task.assetId ? assetNames.get(task.assetId) : undefined;
 
           return (
-            <li key={task.id} className="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-5 lg:px-6">
-              {/* Чекбокс отдельно от строки: клик по нему выполняет, клик по тексту — открывает */}
+            //Отступы строки отданы её частям: кнопка открытия занимает всё свободное место,
+            //поэтому клик по пустой области строки тоже открывает задачу (замечание команды 02.12)
+            <li key={task.id} className="flex min-h-14 items-stretch">
+              {/* Чекбокс отдельно: клик по нему выполняет задачу. label расширяет зону нажатия */}
+              <label className="flex shrink-0 cursor-pointer items-center pr-3 pl-4 sm:pl-5 lg:pl-6">
               <input
                 type="checkbox"
                 checked={done}
@@ -51,11 +57,12 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
                 aria-label={done ? `Вернуть «${task.title}» в работу` : `Выполнить «${task.title}»`}
                 className="size-5 shrink-0 cursor-pointer accent-primary"
               />
+              </label>
 
               <button
                 type="button"
                 onClick={() => onSelect(task)}
-                className="min-w-0 flex-1 space-y-1 text-left"
+                className="min-w-0 flex-1 space-y-1 py-3 text-left"
               >
                 <p
                   className={cn(
@@ -73,6 +80,13 @@ export function TaskList({ tasks, myId, assetNames, togglingId, onToggle, onSele
                   {assetName && <Badge>{assetName}</Badge>}
                 </span>
               </button>
+
+              {/* Корзина — соседняя кнопка, не внутри кнопки открытия: вложенные кнопки — ошибка HTML */}
+              <div className="flex shrink-0 items-center pr-2 pl-1 sm:pr-3 lg:pr-4">
+                <Button variant="ghost" size="icon" aria-label={`Удалить «${task.title}»`} onClick={() => onRemove(task)}>
+                  <Trash2 className="size-5" strokeWidth={1.5} aria-hidden />
+                </Button>
+              </div>
             </li>
           );
         })}

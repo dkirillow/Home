@@ -94,7 +94,15 @@ export function TaskForm({ task, myId, assets, onSave }: TaskFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="task-due">Срок</Label>
-        <Input id="task-due" type="date" {...register("dueDate")} aria-invalid={Boolean(errors.dueDate)} />
+        {/* Новой задаче прошлые дни недоступны. У старой просроченной не мешаем: её срок можно оставить.
+            Настоящую проверку делает backend (400) */}
+        <Input
+          id="task-due"
+          type="date"
+          min={task ? undefined : toDateKey(new Date())}
+          {...register("dueDate")}
+          aria-invalid={Boolean(errors.dueDate)}
+        />
         {errors.dueDate?.message && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
       </div>
 
