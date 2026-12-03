@@ -74,6 +74,7 @@ export class CreditsService {
           amount: item.amount,
           category: 'CREDIT' as const,
           dueDate: new Date(item.dueDate),
+          important: input.important ?? false,
         })),
       });
 

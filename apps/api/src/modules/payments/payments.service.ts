@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { toDateKey, type CreatePaymentInput, type PaymentSummaryDto, type PaymentsQuery, type UpdatePaymentInput } from '@home/shared';
+import { recurringSchedule, toDateKey, type CreatePaymentInput, type PaymentSummaryDto, type PaymentsQuery, type UpdatePaymentInput } from '@home/shared';
 import { Prisma, type Expense, type Payment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { currentMonth, getMonthRange } from '../../common/dates/moscow-ranges.js';
@@ -19,12 +20,31 @@ export type PayResult = { payment: Payment; expense: Expense };
 export class PaymentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // POST …/payments — новый платёж всегда PENDING (default в schema.prisma)
-  create(householdId: string, userId: string, input: CreatePaymentInput): Promise<Payment> {
+  // POST …/payments — новый платёж всегда PENDING (default в schema.prisma).
+  // months > 1 — периодический платёж: сразу вся серия, по платежу в месяц с общим seriesId.
+  // Возвращаем первый платёж серии
+  async create(householdId: string, userId: string, input: CreatePaymentInput): Promise<Payment> {
     assertNotPast(input.dueDate);
-    return this.prisma.payment.create({
-      data: { ...input, householdId, createdById: userId },
+    const { months = 1, ...data } = input;
+
+    if (months === 1) {
+      return this.prisma.payment.create({
+        data: { ...data, householdId, createdById: userId },
+      });
+    }
+
+    const seriesId = randomUUID();
+    const schedule = recurringSchedule(data.amount, months, toDateKey(data.dueDate));
+    await this.prisma.payment.createMany({
+      data: schedule.map((item) => ({
+        ...data,
+        householdId,
+        createdById: userId,
+        seriesId,
+        dueDate: new Date(item.dueDate),
+      })),
     });
+    return this.prisma.payment.findFirstOrThrow({ where: { seriesId }, orderBy: { dueDate: 'asc' } });
   }
 
   // GET …/payments/summary?month=2026-12 — «Оплачено за месяц» и категории.
@@ -73,6 +93,15 @@ export class PaymentsService {
     }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.payment.update({ where: { id }, data: input });
+      // Звёздочка у серии (подписка или кредит) — на всех её неоплаченных платежах:
+      // иначе платёж следующего месяца появился бы уже без звёздочки
+      const series = current.seriesId ? { seriesId: current.seriesId } : current.creditId ? { creditId: current.creditId } : null;
+      if (series && input.important !== undefined) {
+        await tx.payment.updateMany({
+          where: { householdId, status: 'PENDING', ...series },
+          data: { important: input.important },
+        });
+      }
       await tx.expense.updateMany({
         where: { paymentId: id },
         data: { title: input.title, amount: input.amount, category: input.category },
@@ -82,9 +111,17 @@ export class PaymentsService {
   }
 
   // DELETE …/payments/:id. Созданный оплатой расход остаётся (onDelete: SetNull в схеме).
+  // Периодический платёж — «отменить подписку»: удаляем этот и все следующие неоплаченные
+  // платежи серии. Оплаченные остаются в истории трат
   async remove(householdId: string, id: string): Promise<void> {
-    await this.findOne(householdId, id);
-    await this.prisma.payment.delete({ where: { id } });
+    const payment = await this.findOne(householdId, id);
+    if (!payment.seriesId) {
+      await this.prisma.payment.delete({ where: { id } });
+      return;
+    }
+    await this.prisma.payment.deleteMany({
+      where: { householdId, seriesId: payment.seriesId, status: 'PENDING', dueDate: { gte: payment.dueDate } },
+    });
   }
 
   // POST …/payments/:id/pay — идемпотентно: сколько раз ни нажми, расход один.
