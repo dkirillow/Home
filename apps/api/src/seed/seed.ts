@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-import { toDateKey } from '@home/shared';
+import { creditSchedule, toDateKey } from '@home/shared';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 import {
@@ -324,6 +324,42 @@ async function main() {
     for (const payment of UPCOMING) {
       await prisma.payment.create({
         data: { ...base, title: payment.title, amount: payment.amount, category: payment.category, dueDate: day(payment.due) },
+      });
+    }
+
+    // 5б. Автокредит: график как у POST …/credits (creditSchedule), 25-го числа, начат 8 месяцев назад.
+    //     Платежи прошлых месяцев оплачены — у кредита виден прогресс (8 из 24 = 33%).
+    //     Текущий месяц не трогаем: «Оплачено за месяц» в демо остаётся прежним (docs/DEMO.md)
+    const CREDIT_PAID_MONTHS = 8;
+    const creditStart = new Date(Date.UTC(todayYear, todayMonth - 1 - CREDIT_PAID_MONTHS, 25));
+    const credit = await prisma.credit.create({
+      data: {
+        ...base,
+        title: 'Автокредит',
+        totalAmount: 600_000,
+        monthlyAmount: 25_000,
+        firstDueDate: creditStart,
+      },
+    });
+    const schedule = creditSchedule(600_000, 25_000, creditStart.toISOString());
+    for (const [index, item] of schedule.entries()) {
+      const isPaid = index < CREDIT_PAID_MONTHS;
+      const title = `Автокредит · ${item.number}/${schedule.length}`;
+      const paidAt = new Date(`${item.dueDate}T09:00:00.000Z`); // 12:00 МСК в день платежа
+      await prisma.payment.create({
+        data: {
+          ...base,
+          creditId: credit.id,
+          title,
+          amount: item.amount,
+          category: ExpenseCategory.CREDIT,
+          dueDate: new Date(item.dueDate),
+          ...(isPaid && {
+            status: 'PAID' as const,
+            paidAt,
+            expense: { create: { ...base, title, amount: item.amount, category: ExpenseCategory.CREDIT, date: paidAt } },
+          }),
+        },
       });
     }
 
