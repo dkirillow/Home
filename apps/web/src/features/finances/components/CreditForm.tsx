@@ -2,11 +2,12 @@
 
 //Тут находится форма кредита: пользователь вводит сумму, ежемесячный платёж и дату первого платежа,
 //а график на весь срок строит backend. Под полями — предпросмотр: сколько платежей и когда последний
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { createCreditSchema, creditSchedule, toDateKey } from "@home/shared";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -114,13 +115,19 @@ export function CreditForm({ onSave }: CreditFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="credit-first">Первый платёж</Label>
-        {/* min — подсказка календарю; настоящую проверку делает backend (400) */}
-        <Input
-          id="credit-first"
-          type="date"
-          min={toDateKey(new Date())}
-          {...register("firstDueDate")}
-          aria-invalid={Boolean(errors.firstDueDate)}
+        {/* min — прошлые дни недоступны; настоящую проверку делает backend (400) */}
+        <Controller
+          name="firstDueDate"
+          control={control}
+          render={({ field }) => (
+            <DatePicker
+              id="credit-first"
+              value={field.value}
+              onChange={field.onChange}
+              min={toDateKey(new Date())}
+              invalid={Boolean(errors.firstDueDate)}
+            />
+          )}
         />
         {errors.firstDueDate?.message && <p className="text-sm text-destructive">{errors.firstDueDate.message}</p>}
       </div>
