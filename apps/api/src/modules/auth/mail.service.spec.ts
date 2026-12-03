@@ -63,6 +63,9 @@ describe('MailService', () => {
         user: 'home@gmail.com',
         pass: 'app-password-test',
       },
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 15_000,
     });
 
     expect(

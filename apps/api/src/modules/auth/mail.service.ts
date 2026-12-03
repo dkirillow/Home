@@ -44,6 +44,10 @@ export class MailService {
             'SMTP_PASSWORD',
           ),
         },
+        // Не держим HTTP-запрос открытым, если сеть блокирует SMTP.
+        connectionTimeout: 8_000,
+        greetingTimeout: 8_000,
+        socketTimeout: 15_000,
       });
   }
 

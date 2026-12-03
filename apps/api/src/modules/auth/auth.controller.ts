@@ -15,11 +15,16 @@ import {
   AUTH_COOKIE_NAME,   //Общее имя cookie home_token
   loginSchema,        //Zod-схема входа
   registerSchema,     //Zod-схема регистрации
+  forgotPasswordSchema, //Zod-схема запроса письма
+  resetPasswordSchema, //Zod-схема установки нового пароля
+  type ForgotPasswordInput, //Проверенный email восстановления
   type LoginInput,    //Тип проверенных данных входа
   type McpTokenDto,   //Тип ответа с MCP-токеном
   type MeDto,         //Тип ответа с пользователем и домами
   type RegisterInput, //Тип проверенных данных регистрации
+  type ResetPasswordInput, //Проверенные токен и новый пароль
 } from '@home/shared';
+import { ThrottlerGuard } from '@nestjs/throttler'; //Ограничиваем публичные запросы по IP
 
 import type {
   CookieOptions, //Тип настроек cookie
@@ -79,6 +84,28 @@ export class AuthController {
     this.setAuthCookie(response, accessToken);                         //Сохраняем JWT в httpOnly-cookie
 
     return data;                                                       //Возвращаем безопасный профиль
+  }
+
+  //POST /api/auth/forgot-password
+  @Post('forgot-password')
+  @HttpCode(202)
+  @UseGuards(ThrottlerGuard)
+  async forgotPassword(
+    @Body({ schema: forgotPasswordSchema })
+    input: ForgotPasswordInput,
+  ): Promise<void> {
+    await this.authService.forgotPassword(input);
+  }
+
+  //POST /api/auth/reset-password
+  @Post('reset-password')
+  @HttpCode(204)
+  @UseGuards(ThrottlerGuard)
+  async resetPassword(
+    @Body({ schema: resetPasswordSchema })
+    input: ResetPasswordInput,
+  ): Promise<void> {
+    await this.authService.resetPassword(input);
   }
 
 
